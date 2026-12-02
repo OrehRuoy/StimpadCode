@@ -12,6 +12,7 @@ const ANDROID_PACKAGE := "com.stimpad.soundboard"
 var _inapp_review: InappReview = null
 var _android_review_active: bool = false
 var _android_fallback_to_store: bool = false
+var _request_trigger: String = ""
 
 
 ## Settings → Rate StimPad.
@@ -19,6 +20,7 @@ var _android_fallback_to_store: bool = false
 ## iOS keeps the App Store write-review page. Apple's sheet is quota-limited
 ## and must not be tied to a button.
 func open_write_review() -> void:
+	_request_trigger = ""
 	if OS.has_feature("android"):
 		_start_android_review(true)
 		return
@@ -26,13 +28,17 @@ func open_write_review() -> void:
 	_fallback_store_url()
 
 
-func request_review() -> bool:
+func request_review(trigger: String = "") -> bool:
+	_request_trigger = trigger.strip_edges()
 	if OS.has_feature("ios"):
 		return _request_ios_sheet()
 	if OS.has_feature("android"):
 		if not Engine.has_singleton("InappReviewPlugin"):
 			print("[ReviewService] path=unavailable reason=plugin_missing platform=android")
-			AnalyticsService.log_event("review_request_unavailable", {"reason": "plugin_missing", "os": "android"})
+			AnalyticsService.log_event("review_request_unavailable", _with_trigger({
+				"reason": "plugin_missing",
+				"os": "android",
+			}))
 			return false
 		_start_android_review(false)
 		return true
@@ -41,18 +47,26 @@ func request_review() -> bool:
 	return true
 
 
+func _with_trigger(params: Dictionary) -> Dictionary:
+	if _request_trigger.is_empty():
+		return params
+	var out := params.duplicate()
+	out["trigger"] = _request_trigger
+	return out
+
+
 func _request_ios_sheet() -> bool:
 	if Engine.has_singleton("InappReviewPlugin"):
 		Engine.get_singleton("InappReviewPlugin").launch_review_flow()
-		AnalyticsService.log_event("review_request_attempted", {"method": "inapp_plugin"})
+		AnalyticsService.log_event("review_request_attempted", _with_trigger({"method": "inapp_plugin"}))
 		return true
 	if ClassDB.class_exists("StoreKitManager"):
 		var mgr = ClassDB.instantiate("StoreKitManager")
 		if mgr != null and mgr.has_method("request_review"):
 			mgr.call("request_review")
-			AnalyticsService.log_event("review_request_attempted", {"method": "storekit_manager"})
+			AnalyticsService.log_event("review_request_attempted", _with_trigger({"method": "storekit_manager"}))
 			return true
-	AnalyticsService.log_event("review_request_unavailable", {})
+	AnalyticsService.log_event("review_request_unavailable", _with_trigger({}))
 	return false
 
 
@@ -71,7 +85,10 @@ func _start_android_review(fallback_to_store: bool) -> void:
 	_android_review_active = true
 	_android_fallback_to_store = fallback_to_store
 	print("[ReviewService] path=requestReviewFlow")
-	AnalyticsService.log_event("review_request_attempted", {"method": "requestReviewFlow", "os": "android"})
+	AnalyticsService.log_event("review_request_attempted", _with_trigger({
+		"method": "requestReviewFlow",
+		"os": "android",
+	}))
 	node.generate_review_info()
 	var timer := get_tree().create_timer(8.0)
 	timer.timeout.connect(func() -> void:
@@ -123,10 +140,16 @@ func _finish_android_review(launched: bool, reason: String) -> void:
 	if launched:
 		print("[ReviewService] path=in_app_review result=launched")
 		review_requested.emit("in_app_review")
-		AnalyticsService.log_event("review_request_attempted", {"method": "launchReviewFlow", "os": "android"})
+		AnalyticsService.log_event("review_request_attempted", _with_trigger({
+			"method": "launchReviewFlow",
+			"os": "android",
+		}))
 		return
 	print("[ReviewService] path=store_fallback reason=%s" % reason)
-	AnalyticsService.log_event("review_request_unavailable", {"reason": reason, "os": "android"})
+	AnalyticsService.log_event("review_request_unavailable", _with_trigger({
+		"reason": reason,
+		"os": "android",
+	}))
 	if _android_fallback_to_store:
 		_fallback_store_url()
 

@@ -1,5 +1,7 @@
 extends Node
 
+signal favorite_added(sound_id: String)
+
 const PREFS_PATH := "user://stimpad_prefs.json"
 
 var favorites: Array[String] = []
@@ -39,6 +41,8 @@ var enjoy_prompt_snooze_until: int = 0
 var enjoy_prompt_last_shown_unix: int = 0
 ## Native review sheet. One listen-session per app open, asked at most every 90 days.
 var review_listen_sessions: int = 0
+## Seconds of real listening, added across opens. The review sheet can use this.
+var review_listen_sec: int = 0
 var review_last_request_unix: int = 0
 var preview_day: String = ""
 var previewed_ids: Array[String] = []
@@ -113,6 +117,7 @@ func load_prefs() -> void:
 	enjoy_prompt_snooze_until = int(parsed.get("enjoy_prompt_snooze_until", 0))
 	enjoy_prompt_last_shown_unix = int(parsed.get("enjoy_prompt_last_shown_unix", 0))
 	review_listen_sessions = maxi(0, int(parsed.get("review_listen_sessions", 0)))
+	review_listen_sec = maxi(0, int(parsed.get("review_listen_sec", 0)))
 	review_last_request_unix = int(parsed.get("review_last_request_unix", 0))
 	preview_day = str(parsed.get("preview_day", ""))
 	previewed_ids = _to_string_array(parsed.get("previewed_ids", []))
@@ -172,6 +177,7 @@ func save_prefs() -> void:
 		"enjoy_prompt_snooze_until": enjoy_prompt_snooze_until,
 		"enjoy_prompt_last_shown_unix": enjoy_prompt_last_shown_unix,
 		"review_listen_sessions": review_listen_sessions,
+		"review_listen_sec": review_listen_sec,
 		"review_last_request_unix": review_last_request_unix,
 		"preview_day": preview_day,
 		"previewed_ids": previewed_ids,
@@ -283,6 +289,13 @@ func note_review_listen_session() -> void:
 	save_prefs()
 
 
+func add_review_listen_sec(seconds: int) -> void:
+	if seconds <= 0:
+		return
+	review_listen_sec += seconds
+	save_prefs()
+
+
 func mark_review_requested() -> void:
 	review_last_request_unix = int(Time.get_unix_time_from_system())
 	save_prefs()
@@ -341,6 +354,7 @@ func toggle_favorite(sound_id: String) -> void:
 		favorites.erase(sound_id)
 	else:
 		favorites.append(sound_id)
+		favorite_added.emit(sound_id)
 	save_prefs()
 
 
