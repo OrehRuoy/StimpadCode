@@ -91,6 +91,8 @@ const BANNER_REFRESH_SEC := 45.0
 const REWARDED_LOAD_FAIL_COOLDOWN_SEC := 60.0
 ## How long a Watch Ad tap waits for an in-flight load before asking the person to tap again.
 const REWARDED_SHOW_WAIT_SEC := 20.0
+## After a miss, ignore extra taps so the button cannot be spammed. The paywall keeps it visible.
+const REWARDED_TAP_COOLDOWN_SEC := 10.0
 ## Rewarded ads expire about an hour after they load. Reload before that so a tap does not show a dead ad.
 const REWARDED_MAX_AGE_SEC := AdCaps.REWARDED_MAX_AGE_SEC
 ## A load that never calls back must not latch "in flight" and block every later request.
@@ -121,6 +123,7 @@ var _last_rewarded_result: String = "none"
 var _last_banner_error: String = ""
 var _last_rewarded_error: String = ""
 var _last_rewarded_failure_code: String = ""
+var _rewarded_retry_until_unix: float = 0.0
 var _house_reward_offer: bool = false
 var _ads_debug_layer: CanvasLayer
 var _ads_debug_body: Label
@@ -445,12 +448,26 @@ func try_show_interstitial_on_break(kind: String) -> void:
 
 func _emit_rewarded_failed(code: String, message: String) -> void:
 	_last_rewarded_failure_code = code
-	AnalyticsService.log_event("rewarded_failed", {"reason": code})
+	if code in ["loading", "no_ad", "not_ready", "show_failed"]:
+		_rewarded_retry_until_unix = Time.get_unix_time_from_system() + REWARDED_TAP_COOLDOWN_SEC
+	var params := {"reason": code}
+	var detail := _last_rewarded_error.strip_edges()
+	if not detail.is_empty():
+		params["detail"] = detail.substr(0, 100)
+	AnalyticsService.log_event("rewarded_failed", params)
 	rewarded_unlock_failed.emit(message)
 
 
 func rewarded_failure_can_retry() -> bool:
 	return _last_rewarded_failure_code in ["loading", "no_ad", "not_ready", "show_failed"]
+
+
+func rewarded_tap_blocked() -> bool:
+	return Time.get_unix_time_from_system() < _rewarded_retry_until_unix
+
+
+func rewarded_unavailable_text() -> String:
+	return tr("No ad is available right now. Try again in a moment.")
 
 
 func prepare_rewarded_offer() -> void:
@@ -465,6 +482,8 @@ func prepare_rewarded_offer() -> void:
 
 
 func try_show_rewarded_for_library() -> void:
+	if rewarded_tap_blocked():
+		return
 	if _plus_blocks_ads() or Entitlements.is_library_unlocked():
 		rewarded_unlock_completed.emit()
 		return
@@ -515,10 +534,14 @@ func try_show_rewarded_for_library() -> void:
 	_pending_reward_active = false
 	if _rewarded_load_in_flight:
 		_offer_android_house_reward("loading")
-		_emit_rewarded_failed("loading", tr("The video ad is still loading. Try again in a moment, or open a partner app.") if Platform.is_android() else tr("Ad is still loading — try again in a moment."))
+		if _last_rewarded_error.is_empty():
+			_last_rewarded_error = "loading"
+		_emit_rewarded_failed("loading", rewarded_unavailable_text())
 	else:
 		_offer_android_house_reward("load_error")
-		_emit_rewarded_failed("no_ad", tr("No video ad yet. Try again in a moment, or open a partner app.") if Platform.is_android() else tr("No ad available right now — try again in a bit."))
+		if _last_rewarded_error.is_empty():
+			_last_rewarded_error = "no_fill"
+		_emit_rewarded_failed("no_ad", rewarded_unavailable_text())
 
 
 func _rewarded_can_present() -> bool:
@@ -561,7 +584,8 @@ func _present_rewarded() -> void:
 		_fullscreen_ad_since_unix = 0.0
 		_rewarded_ready = false
 		_preload_rewarded()
-		_emit_rewarded_failed("show_failed", tr("Couldn't show the ad. Try again."))
+		_last_rewarded_error = "show_timeout"
+		_emit_rewarded_failed("show_failed", rewarded_unavailable_text())
 	, CONNECT_ONE_SHOT)
 
 
@@ -1063,9 +1087,7 @@ func _on_rewarded_not_ready(fallback: String) -> void:
 		_begin_android_consent_gather()
 	if Platform.is_android():
 		_house_reward_offer = true
-		_emit_rewarded_failed("not_ready", tr("The video ad is still loading. Try again in a moment, or open a partner app."))
-		return
-	_emit_rewarded_failed("not_ready", tr("Ads aren't ready yet — try again in a moment."))
+	_emit_rewarded_failed("not_ready", rewarded_unavailable_text())
 
 
 func _offer_android_house_reward(reason: String) -> void:
@@ -1915,6 +1937,7 @@ func _on_rewarded_loaded(_ad_info, _response = null) -> void:
 	_rewarded_loaded_unix = Time.get_unix_time_from_system()
 	_last_rewarded_result = "success"
 	_last_rewarded_error = ""
+	_rewarded_retry_until_unix = 0.0
 	_house_reward_offer = false
 	print("[AdsService] rewarded load success unit=%s" % _rewarded_unit)
 	rewarded_became_ready.emit()
@@ -1978,7 +2001,7 @@ func _on_rewarded_failed_to_show(_ad_info, error) -> void:
 	_log_ad_error("rewarded show", error)
 	_preload_rewarded()
 	keep_banner_visible()
-	_emit_rewarded_failed("show_failed", tr("Couldn't show the ad. Try again."))
+	_emit_rewarded_failed("show_failed", rewarded_unavailable_text())
 
 
 func _on_playback_started(_sound_id: String) -> void:

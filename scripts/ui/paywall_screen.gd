@@ -31,6 +31,7 @@ var _countdown_accum := 0.0
 var _paywall_scroll: ScrollContainer
 var _house_offer_btn: Button
 var _waiting_for_ad := false
+var _cooldown_gen := 0
 
 
 func _ready() -> void:
@@ -74,7 +75,11 @@ func open_for_sound(sound: Dictionary = {}, reason: String = "", start_rewarded:
 		AdsService.ensure_initialized_for_rewarded()
 		AdsService.prepare_rewarded_offer()
 	_refresh()
-	if start_rewarded and _watch_wrap.visible:
+	if AdsService.rewarded_tap_blocked():
+		_status.text = AdsService.rewarded_unavailable_text()
+		_apply_watch_cooldown()
+		_arm_cooldown_refresh()
+	elif start_rewarded and _watch_wrap.visible:
 		call_deferred("_on_watch_ad")
 
 
@@ -212,9 +217,33 @@ func _set_watch_visible(on: bool) -> void:
 
 
 func _reveal_actions() -> void:
+	_apply_watch_cooldown()
+	if AdsService.rewarded_tap_blocked() and not Entitlements.has_plus() and _watch_wrap.visible:
+		_status.text = AdsService.rewarded_unavailable_text()
 	if _paywall_scroll == null:
 		return
 	_paywall_scroll.call_deferred("ensure_control_visible", _status)
+
+
+func _apply_watch_cooldown() -> void:
+	var blocked := AdsService.rewarded_tap_blocked()
+	_watch_btn.disabled = blocked
+	_watch_wrap.modulate = Color(1, 1, 1, 0.55) if blocked else Color.WHITE
+
+
+func _arm_cooldown_refresh() -> void:
+	_cooldown_gen += 1
+	var gen := _cooldown_gen
+	get_tree().create_timer(AdsService.REWARDED_TAP_COOLDOWN_SEC).timeout.connect(func() -> void:
+		if gen != _cooldown_gen or not is_instance_valid(self):
+			return
+		if AdsService.rewarded_tap_blocked():
+			return
+		_apply_watch_cooldown()
+		if visible and _watch_wrap.visible and _waiting_for_ad:
+			_waiting_for_ad = false
+			_status.text = tr("Tap Watch Ad to try again.")
+	, CONNECT_ONE_SHOT)
 
 
 func _price_copy() -> String:
@@ -287,6 +316,11 @@ func _refresh() -> void:
 
 
 func _on_watch_ad() -> void:
+	if _watch_btn.disabled or AdsService.rewarded_tap_blocked():
+		_apply_watch_cooldown()
+		return
+	_watch_btn.disabled = true
+	_watch_wrap.modulate = Color(1, 1, 1, 0.72)
 	_waiting_for_ad = true
 	_status.text = tr("Loading ad…")
 	AnalyticsService.log_event("paywall_watch_ad_tap", {"scope": "library"})
@@ -294,9 +328,11 @@ func _on_watch_ad() -> void:
 
 
 func _on_rewarded_became_ready() -> void:
-	if not visible or not _waiting_for_ad:
+	if not visible:
 		return
-	if not Entitlements.can_start_library_unlock():
+	var resume := _waiting_for_ad or _watch_btn.disabled
+	_apply_watch_cooldown()
+	if not resume or not Entitlements.can_start_library_unlock():
 		return
 	_waiting_for_ad = false
 	_status.text = tr("Ad ready — tap Watch Ad")
@@ -337,9 +373,17 @@ func _sync_house_offer_button() -> void:
 
 
 func _on_rewarded_failed(reason: String) -> void:
-	## Keep waiting only when a load may still finish. A daily cap or an early close should stay on screen.
-	_waiting_for_ad = AdsService.rewarded_failure_can_retry()
-	_status.text = reason
+	## A miss stays on screen with the button visible, but taps wait out the short cooldown.
+	## Closing early or hitting the daily cap is not that miss, and neither one unlocks anything.
+	var retry := AdsService.rewarded_failure_can_retry()
+	_waiting_for_ad = retry
+	if retry:
+		_status.text = AdsService.rewarded_unavailable_text()
+		_apply_watch_cooldown()
+		_arm_cooldown_refresh()
+	else:
+		_status.text = reason
+		_apply_watch_cooldown()
 	_sync_house_offer_button()
 
 
