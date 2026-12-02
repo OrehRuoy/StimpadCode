@@ -112,7 +112,7 @@ jobs:
   build-ios:
     needs: preflight
     if: ${{ inputs.run_macos_export }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 90
     env:
       GODOT_VERSION: "4.6.3"
