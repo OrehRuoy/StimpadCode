@@ -118,12 +118,17 @@ func log_sound_stop(sound: Dictionary, duration_sec: float) -> void:
 	var sound_id := str(sound.get("id", ""))
 	if sound_id.is_empty():
 		return
-	log_event("sound_stop", {
-		"sound_id": sound_id,
+	log_event("sound_stop", sound_stop_params(sound, duration_sec))
+
+
+static func sound_stop_params(sound: Dictionary, duration_sec: float) -> Dictionary:
+	return {
+		"sound_id": str(sound.get("id", "")),
 		"sound_name": str(sound.get("name", "")),
 		"category": str(sound.get("category", "")),
+		"tier": str(sound.get("tier", "")),
 		"duration_sec": snappedf(maxf(duration_sec, 0.0), 0.1),
-	})
+	}
 
 
 func _initialize_analytics() -> void:
@@ -311,20 +316,30 @@ func _log_event_native(event_name: String, params: Dictionary) -> void:
 		if JavaClassWrapper.get_exception() != null:
 			push_warning("AnalyticsService logEventJson failed for '%s'" % event_name)
 		return
-	## Normalize param values to String/int/float for native bridges.
-	var bridge_params := {}
+	## GodotFirebaseiOS 0.5.6 (CI: scripts/setup_ios_firebase.sh) exposes
+	## log_event(name, parameters: GDictionary) and has no JSON overload.
+	## Its gdDictToSwiftParams reads keys with VariantArray's subscript, which
+	## returns nil inside that framework, so Firebase receives the event with
+	## no parameters. 0.5.7 uses keys.get(index:) and keeps the same signature.
+	## Typed values below are what that signature accepts. A JSON string is not.
+	var native_params := bridge_params(params)
+	if _native.has_method("log_event"):
+		_native.log_event(event_name, native_params)
+	elif _native.has_method("logEvent"):
+		_native.logEvent(event_name, native_params)
+
+
+static func bridge_params(params: Dictionary) -> Dictionary:
+	var out := {}
 	for k in params.keys():
 		var v = params[k]
 		if typeof(v) == TYPE_BOOL:
-			bridge_params[str(k)] = 1 if v else 0
+			out[str(k)] = 1 if v else 0
 		elif typeof(v) in [TYPE_INT, TYPE_FLOAT, TYPE_STRING]:
-			bridge_params[str(k)] = v
+			out[str(k)] = v
 		else:
-			bridge_params[str(k)] = str(v)
-	if _native.has_method("log_event"):
-		_native.log_event(event_name, bridge_params)
-	elif _native.has_method("logEvent"):
-		_native.logEvent(event_name, bridge_params)
+			out[str(k)] = str(v)
+	return out
 
 
 func _stringify_params(params: Dictionary) -> Dictionary:
