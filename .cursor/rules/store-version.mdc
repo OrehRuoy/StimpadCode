@@ -5,15 +5,15 @@ alwaysApply: true
 
 # Store version
 
-iOS short version is **1.0.12** (next TestFlight). Android `version/name` is **1.0.12**. 1.0.11 was the previous preset short version. 1.0.10 was the preset before that. 1.0.9 was the TestFlight short version before that. 1.0.6 was the previous App Store / TestFlight short version. 1.0.5 is the live iOS release named in the earlier note.
+iOS short version is **1.0.13** (next TestFlight). Android `version/name` is **1.0.13**. 1.0.12 was the previous preset short version. 1.0.11 was the preset before that. 1.0.10 was the preset before that. 1.0.9 was the TestFlight short version before that. 1.0.6 was the previous App Store / TestFlight short version. 1.0.5 is the live iOS release named in the earlier note.
 
 Keep these in sync when a store version changes:
 
-- `project.godot` `config/version` is **1.0.12** (Android marketing name, same as the App Store short version).
-- `export_presets.cfg` iOS `application/short_version` is **1.0.12**
-- `export_presets.cfg` Android `version/name` is **1.0.12** on both presets
-- Android `version/code` is **15** on both presets. Version code 14 was the previous preset. Version code 13 was the preset before that. Version code 12 was the preset before that (live Play before that was 10). Add 1 for each later Play upload. The iOS preset build number is **11**; GitHub Actions replaces it with `GITHUB_RUN_NUMBER` on upload.
+- `project.godot` `config/version` is **1.0.13** (Android marketing name, same as the App Store short version).
+- `export_presets.cfg` iOS `application/short_version` is **1.0.13**
+- `export_presets.cfg` Android `version/name` is **1.0.13** on both presets
+- Android `version/code` is **16** on both presets. Version code 15 was the previous preset. Version code 14 was the preset before that. Version code 13 was the preset before that. Version code 12 was the preset before that (live Play before that was 10). Add 1 for each later Play upload. The iOS preset build number is **12**; GitHub Actions replaces it with `GITHUB_RUN_NUMBER` on upload.
 
-The next App Store upload after 1.0.12 must be **1.0.13** unless the user asks for a larger bump. 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.6, 1.0.7, 1.0.8, 1.0.9, 1.0.10, and 1.0.11 are closed for a new train. Uploading a short version that is not higher than the approved release fails with Apple 90186 (train closed) and 90062 (version must be higher than the approved release).
+The next App Store upload after 1.0.13 must be **1.0.14** unless the user asks for a larger bump. 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.6, 1.0.7, 1.0.8, 1.0.9, 1.0.10, 1.0.11, and 1.0.12 are closed for a new train. Uploading a short version that is not higher than the approved release fails with Apple 90186 (train closed) and 90062 (version must be higher than the approved release).
 
 CI sets the iOS build number from `GITHUB_RUN_NUMBER`. Do not reuse an approved short version. After a new version is uploaded, update this rule to that version and the following patch.

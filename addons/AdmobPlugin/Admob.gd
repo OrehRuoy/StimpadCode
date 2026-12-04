@@ -714,6 +714,16 @@ func remove_banner_ad(a_ad_id: String = "") -> void:
 				Admob.log_error("Cannot remove banner ad. Ad with ID '%s' not found." % a_ad_id)
 
 
+## Destroys the native banner view even when the id was never cached (failed loads).
+## Does not log an error for an id that is not in the cache.
+func remove_banner_ad_native(a_ad_id: String) -> void:
+	if _plugin_singleton == null or a_ad_id.is_empty():
+		return
+	if _active_banner_ads != null and _active_banner_ads.has_key(a_ad_id):
+		_active_banner_ads.erase(a_ad_id)
+	_plugin_singleton.remove_banner_ad(a_ad_id)
+
+
 func move_banner_ad(a_ad_id: String, a_x: float, a_y: float) -> void:
 	if _plugin_singleton == null:
 		Admob.log_error("%s plugin not initialized" % PLUGIN_SINGLETON_NAME)

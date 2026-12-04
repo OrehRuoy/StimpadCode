@@ -84,9 +84,10 @@ const AD_ERROR_NO_FILL := 3
 const AdCaps := preload("res://scripts/ad_policy.gd")
 const INTERSTITIAL_MIN_INTERVAL_SEC := AdCaps.INTERSTITIAL_MIN_INTERVAL_SEC
 const INTERSTITIAL_SESSION_GRACE_SEC := AdCaps.INTERSTITIAL_SESSION_GRACE_SEC
-## One banner stays on every screen. A new creative is requested this often.
-## AdMob's own refresh, if it fires, resets this wait so two requests are not stacked.
+## Android house art rotates on this interval. It does not request an ad.
 const BANNER_REFRESH_SEC := 45.0
+## Failed banner loads wait 45s, then 90, 180, and 300, then stay at 300.
+const BANNER_FAIL_BACKOFF_SEC: Array[float] = [45.0, 90.0, 180.0, 300.0]
 ## Wait after a rewarded load failure before requesting that unit again.
 const REWARDED_LOAD_FAIL_COOLDOWN_SEC := 60.0
 ## How long a Watch Ad tap waits for an in-flight load before asking the person to tap again.
@@ -106,6 +107,11 @@ var _banner_mounted: bool = false
 var _banner_refresh_armed: bool = false
 var _banner_refresh_gen: int = 0
 var _banner_ad_id: String = ""
+## Session counters flushed when the app leaves the foreground. No ad ids.
+var _banner_refresh_count: int = 0
+var _banner_impression_count: int = 0
+var _banner_foreground_start_unix: float = 0.0
+var _application_paused: bool = false
 var _last_banner_creative_unix: float = -99999.0
 var _house_ad: Dictionary = {}
 var _house_logged: bool = false
@@ -156,7 +162,12 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_RESUMED:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_application_paused = true
+		_pause_banner_for_background()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_application_paused = false
+		_banner_foreground_start_unix = Time.get_unix_time_from_system()
 		keep_banner_visible()
 
 
@@ -396,8 +407,8 @@ func ensure_banner_mounted() -> void:
 
 
 func keep_banner_visible() -> void:
-	## Re-show the same banner after screen changes, app resume, or a full-screen ad.
-	## Does not request a new ad.
+	## Re-show a loaded banner after screen changes, app resume, or a full-screen ad.
+	## When none is loaded (including after a background pause), request one.
 	if not should_show_banner():
 		return
 	if _admob != null and _admob.is_banner_ad_loaded():
@@ -411,16 +422,67 @@ func show_banner_if_allowed() -> void:
 
 
 func hide_banner() -> void:
+	_remove_known_banner_views()
 	_banner_mounted = false
 	_banner_impression_recorded = false
 	_banner_refresh_armed = false
 	_banner_refresh_gen += 1
 	_banner_ad_id = ""
-	## Hide only — do not destroy/reload so Plus toggle / temporary hide can remount the same ad.
-	if _admob and _admob.is_banner_ad_loaded():
-		_admob.hide_banner_ad()
+	_banner_load_requested = false
+	_banner_load_in_flight = false
 	banner_visibility_changed.emit(false)
 	house_banner_changed.emit()
+
+
+func _pause_banner_for_background() -> void:
+	## Drop the native banner so AdMob stops refreshing while the app is off screen.
+	## No layout or house-banner signals: the slot stays as it was until resume.
+	if not ads_allowed():
+		return
+	_flush_banner_stats()
+	if _admob != null:
+		_remove_known_banner_views()
+	_banner_mounted = false
+	_banner_impression_recorded = false
+	_banner_ad_id = ""
+	_banner_load_requested = false
+	_banner_load_in_flight = false
+	_banner_refresh_armed = false
+	_banner_refresh_gen += 1
+	_banner_retry_count = 0
+
+
+func _remove_known_banner_views() -> void:
+	if _admob == null:
+		return
+	var current := _banner_ad_id
+	_admob.remove_banner_ad_native(current)
+	var cache = _admob._active_banner_ads
+	if cache == null or not cache.has_method("all_keys"):
+		return
+	var keys: Array = cache.all_keys()
+	for raw_id in keys:
+		var extra := str(raw_id)
+		if extra.is_empty() or extra == current:
+			continue
+		_admob.remove_banner_ad_native(extra)
+
+
+func _flush_banner_stats() -> void:
+	var foreground_sec := 0
+	if _banner_foreground_start_unix > 0.0:
+		foreground_sec = int(Time.get_unix_time_from_system() - _banner_foreground_start_unix)
+		if foreground_sec < 0:
+			foreground_sec = 0
+	if _banner_refresh_count > 0:
+		AnalyticsService.log_event("banner_stats", {
+			"refreshes": _banner_refresh_count,
+			"impressions": _banner_impression_count,
+			"foreground_sec": foreground_sec,
+		})
+	_banner_refresh_count = 0
+	_banner_impression_count = 0
+	_banner_foreground_start_unix = 0.0
 
 
 func try_show_interstitial_on_break(kind: String) -> void:
@@ -1555,17 +1617,38 @@ func _emit_privacy_choices_availability() -> void:
 
 
 func _on_banner_loaded(ad_info: AdInfo, _response = null) -> void:
-	_banner_load_in_flight = false
-	_banner_retry_count = 0
-	_banner_load_requested = true
-	_last_banner_result = "success"
-	_last_banner_error = ""
-	print("[AdsService] banner load success unit=%s" % _banner_unit)
 	var new_id := ""
 	if ad_info != null:
 		new_id = ad_info.get_ad_id()
+	if _application_paused:
+		if _admob != null and not new_id.is_empty():
+			_admob.remove_banner_ad_native(new_id)
+		_banner_load_requested = false
+		_banner_load_in_flight = false
+		_banner_mounted = false
+		_banner_impression_recorded = false
+		_banner_ad_id = ""
+		return
+	_banner_load_in_flight = false
+	_banner_retry_count = 0
+	_banner_load_requested = true
+	_banner_refresh_count += 1
+	if _banner_foreground_start_unix <= 0.0:
+		_banner_foreground_start_unix = Time.get_unix_time_from_system()
+	_last_banner_result = "success"
+	_last_banner_error = ""
+	print("[AdsService] banner load success unit=%s" % _banner_unit)
 	## Native banners start hidden — show on the next frame so the plugin cache is populated.
 	await get_tree().process_frame
+	if _application_paused:
+		if _admob != null and not new_id.is_empty():
+			_admob.remove_banner_ad_native(new_id)
+		_banner_load_requested = false
+		_banner_load_in_flight = false
+		_banner_mounted = false
+		_banner_impression_recorded = false
+		_banner_ad_id = ""
+		return
 	if _admob == null:
 		return
 	if not should_show_banner():
@@ -1590,6 +1673,7 @@ func _on_banner_loaded(ad_info: AdInfo, _response = null) -> void:
 
 
 func _on_banner_impression() -> void:
+	_banner_impression_count += 1
 	_banner_impression_recorded = true
 	_banner_mounted = true
 	print("[AdsService] banner impression")
@@ -1606,6 +1690,11 @@ func _on_banner_size_measured(ad_info: AdInfo) -> void:
 
 
 func _on_banner_refreshed(ad_info: AdInfo, _response = null) -> void:
+	if _application_paused:
+		if _admob != null and ad_info != null and not ad_info.get_ad_id().is_empty():
+			_admob.remove_banner_ad_native(ad_info.get_ad_id())
+		return
+	_banner_refresh_count += 1
 	_last_banner_creative_unix = Time.get_unix_time_from_system()
 	if ad_info != null and not ad_info.get_ad_id().is_empty():
 		_banner_ad_id = ad_info.get_ad_id()
@@ -1616,6 +1705,14 @@ func _on_banner_refreshed(ad_info: AdInfo, _response = null) -> void:
 func _on_banner_failed_to_load(_ad_info, error) -> void:
 	_banner_load_requested = false
 	_banner_load_in_flight = false
+	if _ad_info != null and _admob != null and _ad_info.has_method("get_ad_id"):
+		var failed_id := str(_ad_info.get_ad_id())
+		if not failed_id.is_empty():
+			_admob.remove_banner_ad_native(failed_id)
+			if failed_id == _banner_ad_id:
+				_banner_ad_id = ""
+				_banner_mounted = false
+				_banner_impression_recorded = false
 	var still_up := _banner_mounted and not _banner_ad_id.is_empty()
 	if not still_up:
 		_banner_mounted = false
@@ -1631,7 +1728,11 @@ func _on_banner_failed_to_load(_ad_info, error) -> void:
 		banner_visibility_changed.emit(false)
 		return
 	_banner_retry_count += 1
+	print("[AdsService] banner retry in %ds (attempt %d)" % [int(delay), _banner_retry_count])
+	var gen := _banner_refresh_gen
 	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		if gen != _banner_refresh_gen:
+			return
 		if not should_show_banner() or _banner_load_in_flight or _banner_mounted:
 			return
 		ensure_banner_mounted()
@@ -1778,15 +1879,16 @@ func _ad_error_code(error) -> int:
 	return -1
 
 
-## Returns seconds to wait, or -1 to stop. A failed banner keeps retrying
-## every BANNER_REFRESH_SEC except on an invalid request. Interstitials stay capped.
-## Rewarded load failures use REWARDED_LOAD_FAIL_COOLDOWN_SEC instead of this.
+## Returns seconds to wait, or -1 to stop. A failed banner waits 45s, then 90,
+## 180, then 300, and stays at 300, except on an invalid request.
+## Interstitials stay capped. Rewarded load failures use REWARDED_LOAD_FAIL_COOLDOWN_SEC.
 func _retry_delay(error, retry_count: int, max_retries: int, persistent: bool = false) -> float:
 	var code := _ad_error_code(error)
 	if code == AD_ERROR_INVALID_REQUEST:
 		return -1.0
 	if persistent:
-		return BANNER_REFRESH_SEC
+		var index := mini(maxi(retry_count, 0), BANNER_FAIL_BACKOFF_SEC.size() - 1)
+		return BANNER_FAIL_BACKOFF_SEC[index]
 	if retry_count >= max_retries:
 		return -1.0
 	if code == AD_ERROR_NO_FILL:
@@ -1904,6 +2006,8 @@ func _schedule_rewarded_preload(delay_sec: float) -> void:
 
 
 func _show_banner_native() -> void:
+	if _application_paused:
+		return
 	if not _sdk_ready or _admob == null:
 		banner_visibility_changed.emit(should_show_banner())
 		return
