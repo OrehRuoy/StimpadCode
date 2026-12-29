@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func spawn_at_global(global_pos: Vector2) -> void:
-	if not LocalPrefs.tap_ripples_enabled:
+	if not LocalPrefs.tap_ripples_enabled or LocalPrefs.reduced_motion:
 		return
 	var r := Ripple.new()
 	r.pos = get_global_transform_with_canvas().affine_inverse() * global_pos

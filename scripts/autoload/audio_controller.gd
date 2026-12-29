@@ -49,6 +49,8 @@ var _mix_active := false
 var _mix_name := ""
 var _mix_id := ""
 var _mix_layers: Array[Dictionary] = [] ## [{sound_id, volume, player_idx}]
+var _warmth_filter: AudioEffectLowPassFilter = null
+var _warmth_fx_idx: int = -1
 
 
 func _ready() -> void:
@@ -78,6 +80,7 @@ func _ready() -> void:
 	add_child(_preview_timer)
 	set_process(true)
 	apply_sfx_volume(LocalPrefs.sfx_volume)
+	apply_sensory_warmth(LocalPrefs.sensory_warmth)
 
 
 func _process(delta: float) -> void:
@@ -157,6 +160,65 @@ func apply_sfx_volume(linear_01: float) -> void:
 	else:
 		AudioServer.set_bus_mute(bus, false)
 		AudioServer.set_bus_volume_db(bus, maxf(-60.0, 20.0 * log(v) / log(10.0)))
+
+
+func _ensure_warmth_filter() -> int:
+	var bus_name := "SFX"
+	if _player != null and not str(_player.bus).is_empty():
+		bus_name = str(_player.bus)
+	var bus := AudioServer.get_bus_index(bus_name)
+	if bus < 0:
+		bus = AudioServer.get_bus_index("Master")
+	if bus < 0:
+		return -1
+	var count := AudioServer.get_bus_effect_count(bus)
+	if _warmth_filter != null and _warmth_fx_idx >= 0 and _warmth_fx_idx < count:
+		if AudioServer.get_bus_effect(bus, _warmth_fx_idx) == _warmth_filter:
+			return bus
+	for i in range(count):
+		var fx := AudioServer.get_bus_effect(bus, i)
+		if fx is AudioEffectLowPassFilter:
+			_warmth_filter = fx as AudioEffectLowPassFilter
+			_warmth_fx_idx = i
+			return bus
+	_warmth_filter = AudioEffectLowPassFilter.new()
+	_warmth_filter.cutoff_hz = 20500.0
+	_warmth_filter.resonance = 0.5
+	_warmth_filter.db = AudioEffectFilter.FILTER_12DB
+	AudioServer.add_bus_effect(bus, _warmth_filter)
+	_warmth_fx_idx = AudioServer.get_bus_effect_count(bus) - 1
+	AudioServer.set_bus_effect_enabled(bus, _warmth_fx_idx, false)
+	return bus
+
+
+func apply_sensory_warmth(amount_01: float) -> void:
+	var w := clampf(amount_01, 0.0, 1.0)
+	LocalPrefs.sensory_warmth = w
+	var bus := _ensure_warmth_filter()
+	if bus < 0 or _warmth_filter == null or _warmth_fx_idx < 0:
+		return
+	if w <= 0.01:
+		AudioServer.set_bus_effect_enabled(bus, _warmth_fx_idx, false)
+		_warmth_filter.cutoff_hz = 20500.0
+	else:
+		## Logarithmic sweep: 18 kHz down to 900 Hz for natural, non-nasal warmth.
+		var hz := 18000.0 * pow(900.0 / 18000.0, w)
+		_warmth_filter.cutoff_hz = hz
+		_warmth_filter.resonance = 0.5
+		AudioServer.set_bus_effect_enabled(bus, _warmth_fx_idx, true)
+
+
+func is_warmth_active() -> bool:
+	var bus := _ensure_warmth_filter()
+	if bus < 0 or _warmth_fx_idx < 0:
+		return false
+	return AudioServer.is_bus_effect_enabled(bus, _warmth_fx_idx)
+
+
+func get_warmth_cutoff_hz() -> float:
+	if _warmth_filter == null:
+		return 20500.0
+	return _warmth_filter.cutoff_hz
 
 
 func sync_keep_screen_awake() -> void:

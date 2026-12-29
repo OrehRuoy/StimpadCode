@@ -686,6 +686,13 @@ func _apply_now_playing_pose(show: bool, rest_bottom: float) -> void:
 func _tween_now_playing(bottom: float, alpha: float, hide_after: bool) -> void:
 	if _now_tween != null and _now_tween.is_valid():
 		_now_tween.kill()
+	if LocalPrefs.reduced_motion:
+		_now_playing.offset_bottom = bottom
+		_now_playing.offset_top = bottom - NOW_PLAYING_H
+		_now_playing.modulate.a = alpha
+		if hide_after:
+			_hide_now_playing_after_slide()
+		return
 	_now_tween = create_tween()
 	_now_tween.set_parallel(true)
 	_now_tween.tween_property(_now_playing, "offset_bottom", bottom, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -746,11 +753,14 @@ func _process(delta: float) -> void:
 	if _now_playing == null or not _now_playing.visible:
 		return
 	if _now_eq != null and _now_eq_frames.size() > 1:
-		_now_eq_wait += delta
-		if _now_eq_wait >= 0.18:
-			_now_eq_wait = 0.0
-			_now_eq_frame = (_now_eq_frame + 1) % _now_eq_frames.size()
-			_now_eq.texture = _now_eq_frames[_now_eq_frame]
+		if LocalPrefs.reduced_motion:
+			_now_eq.texture = _now_eq_frames[1]
+		else:
+			_now_eq_wait += delta
+			if _now_eq_wait >= 0.18:
+				_now_eq_wait = 0.0
+				_now_eq_frame = (_now_eq_frame + 1) % _now_eq_frames.size()
+				_now_eq.texture = _now_eq_frames[_now_eq_frame]
 	var left := AudioController.get_stop_seconds_left()
 	if AudioController.is_mix_active():
 		var count := AudioController.get_mix_layers().size()

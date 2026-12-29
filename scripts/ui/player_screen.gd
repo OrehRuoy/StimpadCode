@@ -57,6 +57,7 @@ func _ready() -> void:
 	AudioController.playback_finished.connect(_on_playback_stopped)
 	AudioController.session_duration_changed.connect(func(_s: int) -> void: _sync_clock_timer())
 	HeadFlossService.head_floss_changed.connect(func(_on: bool) -> void: _refresh_head_floss_btn())
+	LocalPrefs.reduced_motion_changed.connect(_on_reduced_motion_changed)
 	Entitlements.temp_unlocks_changed.connect(_sync_clock_timer)
 	visibility_changed.connect(_on_visibility_changed)
 	resized.connect(_apply_responsive_layout)
@@ -341,7 +342,7 @@ func open_sound(sound: Dictionary) -> void:
 		_set_play_stop_visual(true)
 		_apply_art_frame(true)
 		_start_breathe()
-		if LocalPrefs.tap_ripples_enabled and _play_ripple_timer:
+		if LocalPrefs.tap_ripples_enabled and not LocalPrefs.reduced_motion and _play_ripple_timer:
 			_play_ripple_timer.start()
 		return
 	_fx_layer.visible = false
@@ -541,6 +542,9 @@ func _enter_dim_mode() -> void:
 	var left := AudioController.get_stop_seconds_left()
 	_dim_status.text = tr("%s left") % ("%d:%02d" % [int(left / 60), left % 60]) if left >= 0 else tr("Playing")
 	_dim_overlay.visible = true
+	if LocalPrefs.reduced_motion:
+		_dim_overlay.modulate.a = 1.0
+		return
 	_dim_overlay.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(_dim_overlay, "modulate:a", 1.0, 0.25)
@@ -632,7 +636,60 @@ func _on_repeat_toggle() -> void:
 		AudioController.play_sound(_sound)
 
 
+func get_current_ambient_color() -> Color:
+	return _ambient_accent_for_sound(_sound)
+
+
+func _ambient_accent_for_sound(sound: Dictionary) -> Color:
+	var tag: String = str(sound.get("animation", "")).to_lower()
+	if tag == "note_rainbow":
+		return Color(0.68, 0.58, 0.96, 1.0)
+	if tag == "static_soft":
+		return Color(0.58, 0.72, 0.92, 1.0)
+	if tag.ends_with("_orange"):
+		return Color(0.98, 0.56, 0.26, 1.0)
+	if tag.ends_with("_amber"):
+		return Color(0.95, 0.70, 0.28, 1.0)
+	if tag.ends_with("_gold"):
+		return Color(0.96, 0.80, 0.36, 1.0)
+	if tag.ends_with("_yellow"):
+		return Color(0.95, 0.84, 0.42, 1.0)
+	if tag.ends_with("_red"):
+		return Color(0.94, 0.40, 0.42, 1.0)
+	if tag.ends_with("_purple"):
+		return Color(0.68, 0.48, 0.96, 1.0)
+	if tag.ends_with("_blue"):
+		return Color(0.36, 0.70, 0.96, 1.0)
+	if tag.ends_with("_cyan"):
+		return Color(0.32, 0.84, 0.92, 1.0)
+	if tag.ends_with("_teal"):
+		return Color(0.37, 0.81, 0.69, 1.0)
+	if tag.ends_with("_wood"):
+		return Color(0.84, 0.60, 0.38, 1.0)
+	if tag.ends_with("_cream"):
+		return Color(0.92, 0.86, 0.74, 1.0)
+	if tag.ends_with("_silver"):
+		return Color(0.74, 0.82, 0.90, 1.0)
+	if tag.ends_with("_white"):
+		return Color(0.84, 0.91, 0.96, 1.0)
+	if tag.ends_with("_gray"):
+		return Color(0.60, 0.70, 0.80, 1.0)
+	return Color(0.37, 0.81, 0.69, 1.0)
+
+
+func _ambient_pulse_period(sound: Dictionary) -> float:
+	var tag: String = str(sound.get("animation", "")).to_lower()
+	for prefix in ["tick_", "click_", "tap_", "pop_", "beep_", "snip_", "crunch_", "crinkle_"]:
+		if tag.begins_with(prefix):
+			return 1.15
+	for prefix in ["wail_", "flash_", "blast_", "honk_", "whistle_"]:
+		if tag.begins_with(prefix):
+			return 1.35
+	return 1.85
+
+
 func _apply_art_frame(playing: bool) -> void:
+	var accent := _ambient_accent_for_sound(_sound)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.1, 0.13, 0.18, 0.42)
 	style.corner_radius_top_left = 28
@@ -641,15 +698,15 @@ func _apply_art_frame(playing: bool) -> void:
 	style.corner_radius_bottom_left = 28
 	style.set_content_margin_all(10)
 	if playing:
-		style.border_color = Color(0.37, 0.81, 0.69, 0.55)
+		style.border_color = Color(accent.r, accent.g, accent.b, 0.78)
 		style.border_width_left = 3
 		style.border_width_top = 3
 		style.border_width_right = 3
 		style.border_width_bottom = 3
-		style.shadow_color = Color(0.25, 0.65, 0.55, 0.32)
-		style.shadow_size = 18
+		style.shadow_color = Color(accent.r, accent.g, accent.b, 0.42)
+		style.shadow_size = 24
 	else:
-		style.border_color = Color(0.37, 0.81, 0.69, 0.16)
+		style.border_color = Color(accent.r, accent.g, accent.b, 0.24)
 		style.border_width_left = 1
 		style.border_width_top = 1
 		style.border_width_right = 1
@@ -663,6 +720,9 @@ func _apply_art_frame(playing: bool) -> void:
 func _on_play_press_down() -> void:
 	if _press_tween:
 		_press_tween.kill()
+	if LocalPrefs.reduced_motion:
+		_play_stop_btn.scale = Vector2.ONE
+		return
 	_press_tween = create_tween()
 	_press_tween.tween_property(_play_stop_btn, "scale", Vector2(0.92, 0.92), 0.08).set_trans(Tween.TRANS_SINE)
 
@@ -670,6 +730,9 @@ func _on_play_press_down() -> void:
 func _on_play_press_up() -> void:
 	if _press_tween:
 		_press_tween.kill()
+	if LocalPrefs.reduced_motion:
+		_play_stop_btn.scale = Vector2.ONE
+		return
 	_press_tween = create_tween()
 	_press_tween.tween_property(_play_stop_btn, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_SINE)
 
@@ -695,9 +758,22 @@ func _spawn_ripple_on_control(ctrl: Control) -> void:
 
 
 func _on_play_ripple_tick() -> void:
-	if not _is_playing or not LocalPrefs.tap_ripples_enabled:
+	if not _is_playing or not LocalPrefs.tap_ripples_enabled or LocalPrefs.reduced_motion:
 		return
 	_spawn_ripple_on_control(_art_frame)
+
+
+func _on_reduced_motion_changed(_enabled: bool) -> void:
+	if not _is_playing:
+		return
+	if LocalPrefs.reduced_motion:
+		_stop_breathe()
+		if _play_ripple_timer:
+			_play_ripple_timer.stop()
+	else:
+		_start_breathe()
+		if LocalPrefs.tap_ripples_enabled and _play_ripple_timer:
+			_play_ripple_timer.start()
 
 
 func _on_playback_started(sound_id: String) -> void:
@@ -706,7 +782,7 @@ func _on_playback_started(sound_id: String) -> void:
 	_set_play_stop_visual(true)
 	_apply_art_frame(true)
 	_start_breathe()
-	if LocalPrefs.tap_ripples_enabled and _play_ripple_timer:
+	if LocalPrefs.tap_ripples_enabled and not LocalPrefs.reduced_motion and _play_ripple_timer:
 		_play_ripple_timer.start()
 	_sync_clock_timer()
 
@@ -767,13 +843,24 @@ func _set_play_stop_visual(playing: bool) -> void:
 
 func _start_breathe() -> void:
 	_stop_breathe()
+	if LocalPrefs.reduced_motion:
+		return
+	var accent := _ambient_accent_for_sound(_sound)
+	var period := _ambient_pulse_period(_sound)
+	var tag := str(_sound.get("animation", "")).to_lower()
 	_fx_layer.visible = true
-	_fx_layer.color = Color(0.37, 0.81, 0.69, 0.0)
+	_fx_layer.color = Color(accent.r, accent.g, accent.b, 0.0)
 	_breathe_tween = create_tween().set_loops()
-	_breathe_tween.tween_property(_art, "modulate", Color(1.04, 1.05, 1.04, 1.0), 1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_breathe_tween.parallel().tween_property(_fx_layer, "color:a", 0.07, 1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_breathe_tween.tween_property(_art, "modulate", Color.WHITE, 1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_breathe_tween.parallel().tween_property(_fx_layer, "color:a", 0.0, 1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if tag == "note_rainbow":
+		_breathe_tween.tween_property(_fx_layer, "color", Color(0.37, 0.81, 0.69, 0.11), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_breathe_tween.tween_property(_fx_layer, "color", Color(0.68, 0.58, 0.96, 0.11), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_breathe_tween.tween_property(_fx_layer, "color", Color(0.96, 0.78, 0.42, 0.11), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		var art_glow := Color(1.0 + accent.r * 0.05, 1.0 + accent.g * 0.05, 1.0 + accent.b * 0.05, 1.0)
+		_breathe_tween.tween_property(_art, "modulate", art_glow, period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_breathe_tween.parallel().tween_property(_fx_layer, "color:a", 0.11, period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_breathe_tween.tween_property(_art, "modulate", Color.WHITE, period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_breathe_tween.parallel().tween_property(_fx_layer, "color:a", 0.0, period).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _stop_breathe() -> void:

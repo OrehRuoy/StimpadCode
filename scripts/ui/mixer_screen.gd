@@ -681,8 +681,11 @@ func _sync_clock_timer() -> void:
 
 func _on_clock_tick() -> void:
 	if AudioController.is_mix_playing() and _title_eq != null and _eq_frames.size() > 1:
-		_eq_idx = (_eq_idx + 1) % _eq_frames.size()
-		_title_eq.texture = _eq_frames[_eq_idx]
+		if LocalPrefs.reduced_motion:
+			_title_eq.texture = _eq_frames[1]
+		else:
+			_eq_idx = (_eq_idx + 1) % _eq_frames.size()
+			_title_eq.texture = _eq_frames[_eq_idx]
 		_title_eq.visible = true
 	_refresh_timer_countdown()
 
@@ -775,6 +778,9 @@ func _enter_dim_mode() -> void:
 	var left := AudioController.get_stop_seconds_left()
 	_dim_status.text = tr("%s left") % ("%d:%02d" % [int(left / 60), left % 60]) if left >= 0 else tr("Playing")
 	_dim_overlay.visible = true
+	if LocalPrefs.reduced_motion:
+		_dim_overlay.modulate.a = 1.0
+		return
 	_dim_overlay.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(_dim_overlay, "modulate:a", 1.0, 0.25)

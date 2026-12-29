@@ -16,9 +16,12 @@ extends Control
 @onready var _haptics_btn: CheckButton = $Margin/VBox/Scroll/Content/HapticsBtn
 @onready var _pitch_speed_btn: CheckButton = $Margin/VBox/Scroll/Content/PitchSpeedBtn
 @onready var _tap_ripples_btn: CheckButton = $Margin/VBox/Scroll/Content/TapRipplesBtn
+@onready var _reduced_motion_btn: CheckButton = $Margin/VBox/Scroll/Content/ReducedMotionBtn
 @onready var _repeat_btn: CheckButton = $Margin/VBox/Scroll/Content/RepeatBtn
 @onready var _volume_slider: HSlider = $Margin/VBox/Scroll/Content/VolumeSlider
 @onready var _volume_label: Label = $Margin/VBox/Scroll/Content/VolumeLabel
+@onready var _warmth_slider: HSlider = $Margin/VBox/Scroll/Content/WarmthSlider
+@onready var _warmth_label: Label = $Margin/VBox/Scroll/Content/WarmthLabel
 @onready var _back_btn: Button = $Margin/VBox/Top/BackBtn
 @onready var _version: Label = $Margin/VBox/Scroll/Content/VersionLabel
 @onready var _plus_status: Label = $Margin/VBox/Scroll/Content/PlusStatus
@@ -51,8 +54,10 @@ func _ready() -> void:
 	_haptics_btn.toggled.connect(_on_haptics_toggled)
 	_pitch_speed_btn.toggled.connect(_on_pitch_speed_toggled)
 	_tap_ripples_btn.toggled.connect(_on_tap_ripples_toggled)
+	_reduced_motion_btn.toggled.connect(_on_reduced_motion_toggled)
 	_repeat_btn.toggled.connect(_on_repeat_toggled)
 	_volume_slider.value_changed.connect(_on_volume_changed)
+	_warmth_slider.value_changed.connect(_on_warmth_changed)
 	AdsService.privacy_choices_availability_changed.connect(_refresh_ad_privacy_btn)
 	_back_btn.pressed.connect(_on_back)
 	visibility_changed.connect(_on_visibility_changed)
@@ -89,6 +94,7 @@ func _style_controls() -> void:
 	UiLook.style_settings_row(_haptics_btn)
 	UiLook.style_settings_row(_pitch_speed_btn)
 	UiLook.style_settings_row(_tap_ripples_btn)
+	UiLook.style_settings_row(_reduced_motion_btn)
 	UiLook.style_settings_row(_repeat_btn)
 	UiLook.style_back(_back_btn)
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -99,10 +105,11 @@ func _style_controls() -> void:
 		vbar.modulate.a = 0.0
 		vbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiLook.style_hslider(_volume_slider)
+	UiLook.style_hslider(_warmth_slider)
 	UiLook.style_hslider(_head_floss_speed_slider)
 	UiLook.style_hslider(_head_floss_depth_slider)
 	## Prefer release-to-toggle so a short drag doesn't cancel the flip.
-	for toggle in [_head_floss_btn, _keep_awake_btn, _haptics_btn, _pitch_speed_btn, _tap_ripples_btn, _repeat_btn]:
+	for toggle in [_head_floss_btn, _keep_awake_btn, _haptics_btn, _pitch_speed_btn, _tap_ripples_btn, _reduced_motion_btn, _repeat_btn]:
 		toggle.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 		toggle.mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -132,9 +139,12 @@ func _refresh_toggles() -> void:
 	_haptics_btn.set_pressed_no_signal(LocalPrefs.haptics_enabled)
 	_pitch_speed_btn.set_pressed_no_signal(LocalPrefs.show_pitch_speed)
 	_tap_ripples_btn.set_pressed_no_signal(LocalPrefs.tap_ripples_enabled)
+	_reduced_motion_btn.set_pressed_no_signal(LocalPrefs.reduced_motion)
 	_repeat_btn.set_pressed_no_signal(LocalPrefs.repeat_oneshots)
 	_volume_slider.set_value_no_signal(LocalPrefs.sfx_volume)
 	_update_volume_label(LocalPrefs.sfx_volume)
+	_warmth_slider.set_value_no_signal(LocalPrefs.sensory_warmth)
+	_update_warmth_label(LocalPrefs.sensory_warmth)
 
 
 func _update_head_floss_labels(speed: float, depth: float) -> void:
@@ -179,6 +189,27 @@ func _on_volume_changed(value: float) -> void:
 	AudioController.apply_sfx_volume(value)
 	LocalPrefs.save_prefs()
 	_update_volume_label(value)
+
+
+func _update_warmth_label(v: float) -> void:
+	var clamped := clampf(v, 0.0, 1.0)
+	if clamped <= 0.01:
+		_warmth_label.text = tr("Warmth  ·  Off")
+	else:
+		_warmth_label.text = tr("Warmth  ·  %.0f%%") % (clamped * 100.0)
+
+
+func _on_warmth_changed(value: float) -> void:
+	AudioController.apply_sensory_warmth(value)
+	LocalPrefs.save_prefs()
+	_update_warmth_label(value)
+
+
+func _on_reduced_motion_toggled(pressed: bool) -> void:
+	LocalPrefs.reduced_motion = pressed
+	LocalPrefs.save_prefs()
+	LocalPrefs.reduced_motion_changed.emit(pressed)
+	HapticsService.tap()
 
 
 func _on_repeat_toggled(pressed: bool) -> void:

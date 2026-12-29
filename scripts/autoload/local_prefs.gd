@@ -3,6 +3,7 @@ extends Node
 signal favorite_added(sound_id: String)
 signal favorite_changed(sound_id: String, is_favorite: bool)
 signal saved_mixes_changed
+signal reduced_motion_changed(enabled: bool)
 
 const PREFS_PATH := "user://stimpad_prefs.json"
 
@@ -53,6 +54,8 @@ var tap_ripples_enabled: bool = false
 var playback_rate: float = 1.0 ## Shared pitch/speed (AudioStreamPlayer.pitch_scale)
 var repeat_oneshots: bool = false ## Keep replaying short sounds until Stop
 var sfx_volume: float = 1.0 ## 0..1 linear → SFX bus
+var sensory_warmth: float = 0.0 ## 0 = off (full range), 1 = max warmth (softened highs)
+var reduced_motion: bool = false ## Calms pulsing glows, tile bounce, animated icons
 var keep_screen_awake: bool = true ## Keep display awake while a sound plays
 
 const RECENT_MAX := 24
@@ -103,6 +106,7 @@ func _ready() -> void:
 	## AudioController boots before prefs — re-apply saved volume once disk values are loaded.
 	if AudioController != null:
 		AudioController.apply_sfx_volume(sfx_volume)
+		AudioController.apply_sensory_warmth(sensory_warmth)
 
 
 func load_prefs() -> void:
@@ -131,6 +135,8 @@ func load_prefs() -> void:
 	playback_rate = clampf(float(parsed.get("playback_rate", 1.0)), 0.5, 1.5)
 	repeat_oneshots = bool(parsed.get("repeat_oneshots", false))
 	sfx_volume = clampf(float(parsed.get("sfx_volume", 1.0)), 0.0, 1.0)
+	sensory_warmth = clampf(float(parsed.get("sensory_warmth", 0.0)), 0.0, 1.0)
+	reduced_motion = bool(parsed.get("reduced_motion", false))
 	keep_screen_awake = bool(parsed.get("keep_screen_awake", true))
 	feature_tip_index = int(parsed.get("feature_tip_index", 0))
 	feature_tip_snooze_until = int(parsed.get("feature_tip_snooze_until", 0))
@@ -200,6 +206,8 @@ func save_prefs() -> void:
 		"playback_rate": playback_rate,
 		"repeat_oneshots": repeat_oneshots,
 		"sfx_volume": sfx_volume,
+		"sensory_warmth": sensory_warmth,
+		"reduced_motion": reduced_motion,
 		"keep_screen_awake": keep_screen_awake,
 		"feature_tip_index": feature_tip_index,
 		"feature_tip_snooze_until": feature_tip_snooze_until,

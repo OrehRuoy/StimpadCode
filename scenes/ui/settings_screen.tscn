@@ -119,6 +119,27 @@ theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
 text = "App sound level (separate from your phone’s volume buttons)."
 autowrap_mode = 3
 
+[node name="WarmthLabel" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
+text = "Warmth  ·  Off"
+
+[node name="WarmthSlider" type="HSlider" parent="Margin/VBox/Scroll/Content"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+min_value = 0.0
+max_value = 1.0
+step = 0.05
+value = 0.0
+
+[node name="WarmthHint" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
+text = "Softens sharp high frequencies on fans, noise, and rain."
+autowrap_mode = 3
+
 [node name="RepeatBtn" type="CheckButton" parent="Margin/VBox/Scroll/Content"]
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -229,6 +250,18 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
 text = "Soft expanding ripples where you tap (optional visual stim)."
+autowrap_mode = 3
+
+[node name="ReducedMotionBtn" type="CheckButton" parent="Margin/VBox/Scroll/Content"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+text = "Reduced Motion"
+
+[node name="ReducedMotionHint" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
+text = "Calms pulsing glows, tile bounce, and animated icons."
 autowrap_mode = 3
 
 [node name="RestoreBtn" type="Button" parent="Margin/VBox/Scroll/Content"]

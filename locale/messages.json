@@ -2238,5 +2238,40 @@
     "fr": "Fermer",
     "pt_BR": "Fechar",
     "ja": "閉じる"
+  },
+  "Warmth  ·  Off": {
+    "de": "Wärme  ·  Aus",
+    "es": "Calidez  ·  No",
+    "fr": "Chaleur  ·  Désactivé",
+    "pt_BR": "Suavidade  ·  Desligado",
+    "ja": "ウォーム  ·  オフ"
+  },
+  "Warmth  ·  %.0f%%": {
+    "de": "Wärme  ·  %.0f%%",
+    "es": "Calidez  ·  %.0f%%",
+    "fr": "Chaleur  ·  %.0f%%",
+    "pt_BR": "Suavidade  ·  %.0f%%",
+    "ja": "ウォーム  ·  %.0f%%"
+  },
+  "Softens sharp high frequencies on fans, noise, and rain.": {
+    "de": "Mildert schrille Höhen bei Ventilatoren, Rauschen und Regen.",
+    "es": "Suaviza las frecuencias altas en ventiladores, ruido y lluvia.",
+    "fr": "Adoucit les aigus sur les ventilateurs, le bruit et la pluie.",
+    "pt_BR": "Suaviza agudos fortes em ventiladores, ruído e chuva.",
+    "ja": "扇風機やノイズ、雨音などの鋭い高音をやさしく抑えます。"
+  },
+  "Reduced Motion": {
+    "de": "Bewegung reduzieren",
+    "es": "Reducir movimiento",
+    "fr": "Réduire les animations",
+    "pt_BR": "Reduzir movimento",
+    "ja": "視差効果を減らす"
+  },
+  "Calms pulsing glows, tile bounce, and animated icons.": {
+    "de": "Beruhigt pulsierendes Leuchten, Kachel-Hüpfen und animierte Symbole.",
+    "es": "Calma los brillos pulsantes, el rebote de fichas y los íconos animados.",
+    "fr": "Calme les lueurs pulsantes, le rebond des tuiles et les icônes animées.",
+    "pt_BR": "Suaviza brilhos pulsantes, efeito de toque e ícones animados.",
+    "ja": "光の点滅、タイルの跳ね、アイコンのアニメーションを落ち着かせます。"
   }
 }

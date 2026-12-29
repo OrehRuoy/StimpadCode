@@ -69,6 +69,8 @@ func get_sound_id() -> String:
 
 
 func highlight_briefly() -> void:
+	if LocalPrefs.reduced_motion:
+		return
 	modulate = Color.WHITE
 	var tw := create_tween()
 	tw.tween_property(self, "modulate", Color(0.72, 1.0, 0.9, 1), 0.16)
@@ -393,6 +395,9 @@ func _emit_tap_feedback() -> void:
 func _play_press_squash(down: bool) -> void:
 	if _press_tween:
 		_press_tween.kill()
+	if LocalPrefs.reduced_motion:
+		scale = Vector2.ONE
+		return
 	_press_tween = create_tween()
 	if down:
 		_press_tween.tween_property(self, "scale", Vector2(0.96, 0.96), 0.06)
