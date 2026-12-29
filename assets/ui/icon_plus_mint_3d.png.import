@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8f6na1c1wknj"
-path="res://.godot/imported/btn_restore.png-c6919084b005f4075d217f2ac09e685c.ctex"
+uid="uid://dh5f8i2f0pmhn"
+path="res://.godot/imported/icon_plus_mint_3d.png-54fae98ea2bd8c88ec48663a61a56aeb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/btn_restore.png"
-dest_files=["res://.godot/imported/btn_restore.png-c6919084b005f4075d217f2ac09e685c.ctex"]
+source_file="res://assets/ui/icon_plus_mint_3d.png"
+dest_files=["res://.godot/imported/icon_plus_mint_3d.png-54fae98ea2bd8c88ec48663a61a56aeb.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

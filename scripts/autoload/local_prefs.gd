@@ -1,10 +1,40 @@
 extends Node
 
 signal favorite_added(sound_id: String)
+signal favorite_changed(sound_id: String, is_favorite: bool)
+signal saved_mixes_changed
 
 const PREFS_PATH := "user://stimpad_prefs.json"
 
+const STARTER_MIXES: Array[Dictionary] = [
+	{
+		"id": "starter_rainy_campfire",
+		"name": "Rainy Campfire",
+		"layers": [
+			{"sound_id": "rain", "volume": 0.85},
+			{"sound_id": "campfire", "volume": 0.65},
+		],
+	},
+	{
+		"id": "starter_focus_fan",
+		"name": "Focus Fan",
+		"layers": [
+			{"sound_id": "fan_hum", "volume": 0.80},
+			{"sound_id": "white_noise", "volume": 0.45},
+		],
+	},
+	{
+		"id": "starter_ocean_breeze",
+		"name": "Ocean Breeze",
+		"layers": [
+			{"sound_id": "ocean_waves", "volume": 0.85},
+			{"sound_id": "clock_tick", "volume": 0.45},
+		],
+	},
+]
+
 var favorites: Array[String] = []
+var saved_mixes: Array[Dictionary] = []
 var recent_sound_ids: Array[String] = [] ## newest first
 var last_scope: String = "All" ## All | Free | Favorites | Recent
 var last_sound_category: String = "All" ## All | Alarms | Bells | ...
@@ -23,6 +53,7 @@ var tap_ripples_enabled: bool = false
 var playback_rate: float = 1.0 ## Shared pitch/speed (AudioStreamPlayer.pitch_scale)
 var repeat_oneshots: bool = false ## Keep replaying short sounds until Stop
 var sfx_volume: float = 1.0 ## 0..1 linear → SFX bus
+var keep_screen_awake: bool = true ## Keep display awake while a sound plays
 
 const RECENT_MAX := 24
 
@@ -85,6 +116,7 @@ func load_prefs() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	favorites = _to_string_array(parsed.get("favorites", []))
+	saved_mixes = _sanitize_mixes(parsed.get("saved_mixes", []))
 	recent_sound_ids = _to_string_array(parsed.get("recent_sound_ids", []))
 	session_duration_sec = _migrate_session_duration(int(parsed.get("session_duration_sec", 0)))
 	head_floss_enabled = bool(parsed.get("head_floss_enabled", false))
@@ -99,6 +131,7 @@ func load_prefs() -> void:
 	playback_rate = clampf(float(parsed.get("playback_rate", 1.0)), 0.5, 1.5)
 	repeat_oneshots = bool(parsed.get("repeat_oneshots", false))
 	sfx_volume = clampf(float(parsed.get("sfx_volume", 1.0)), 0.0, 1.0)
+	keep_screen_awake = bool(parsed.get("keep_screen_awake", true))
 	feature_tip_index = int(parsed.get("feature_tip_index", 0))
 	feature_tip_snooze_until = int(parsed.get("feature_tip_snooze_until", 0))
 	feature_tips_done = bool(parsed.get("feature_tips_done", false))
@@ -153,6 +186,7 @@ func load_prefs() -> void:
 func save_prefs() -> void:
 	var data := {
 		"favorites": favorites,
+		"saved_mixes": saved_mixes,
 		"recent_sound_ids": recent_sound_ids,
 		"last_scope": last_scope,
 		"last_sound_category": last_sound_category,
@@ -166,6 +200,7 @@ func save_prefs() -> void:
 		"playback_rate": playback_rate,
 		"repeat_oneshots": repeat_oneshots,
 		"sfx_volume": sfx_volume,
+		"keep_screen_awake": keep_screen_awake,
 		"feature_tip_index": feature_tip_index,
 		"feature_tip_snooze_until": feature_tip_snooze_until,
 		"feature_tips_done": feature_tips_done,
@@ -350,11 +385,14 @@ func reset_feature_tips_for_debug() -> void:
 
 
 func toggle_favorite(sound_id: String) -> void:
+	var added := false
 	if sound_id in favorites:
 		favorites.erase(sound_id)
 	else:
 		favorites.append(sound_id)
+		added = true
 		favorite_added.emit(sound_id)
+	favorite_changed.emit(sound_id, added)
 	save_prefs()
 
 
@@ -377,6 +415,84 @@ func _migrate_session_duration(raw: int) -> int:
 	if raw == 15 * 60 or raw == 30 * 60 or raw == 60 * 60:
 		return raw
 	return 0
+
+
+func save_mix(mix_name: String, layers: Array, existing_id: String = "") -> Dictionary:
+	var clean_name := mix_name.strip_edges()
+	if clean_name.is_empty():
+		clean_name = "Custom Mix"
+	var clean_layers := _sanitize_mix_layers(layers)
+	if clean_layers.is_empty():
+		return {}
+	var target_id := existing_id.strip_edges()
+	var entry: Dictionary = {}
+	if not target_id.is_empty():
+		for i in range(saved_mixes.size()):
+			if str(saved_mixes[i].get("id", "")) == target_id:
+				entry = {
+					"id": target_id,
+					"name": clean_name,
+					"layers": clean_layers,
+				}
+				saved_mixes[i] = entry
+				break
+	if entry.is_empty():
+		target_id = "mix_%d_%d" % [int(Time.get_unix_time_from_system()), Time.get_ticks_msec() % 10000]
+		entry = {
+			"id": target_id,
+			"name": clean_name,
+			"layers": clean_layers,
+		}
+		saved_mixes.push_front(entry)
+	save_prefs()
+	saved_mixes_changed.emit()
+	return entry
+
+
+func delete_saved_mix(mix_id: String) -> void:
+	for i in range(saved_mixes.size() - 1, -1, -1):
+		if str(saved_mixes[i].get("id", "")) == mix_id:
+			saved_mixes.remove_at(i)
+			save_prefs()
+			saved_mixes_changed.emit()
+			return
+
+
+func _sanitize_mixes(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for item in (raw as Array):
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item
+		var mix_id := str(d.get("id", "")).strip_edges()
+		var mix_name := str(d.get("name", "")).strip_edges()
+		var layers := _sanitize_mix_layers(d.get("layers", []))
+		if mix_id.is_empty() or mix_name.is_empty() or layers.is_empty():
+			continue
+		out.append({"id": mix_id, "name": mix_name, "layers": layers})
+	return out
+
+
+func _sanitize_mix_layers(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	var seen: Dictionary = {}
+	for item in (raw as Array):
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item
+		var sid := str(d.get("sound_id", "")).strip_edges()
+		if sid.is_empty() or seen.has(sid):
+			continue
+		seen[sid] = true
+		out.append({
+			"sound_id": sid,
+			"volume": clampf(float(d.get("volume", 0.75)), 0.0, 1.0),
+		})
+	return out
 
 
 func _to_string_array(value: Variant) -> Array[String]:

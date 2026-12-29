@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wiuw25s4n308"
-path="res://.godot/imported/title_feedback.png-5d784af5d2838b56dba1c3aa149f3905.ctex"
+uid="uid://qdu1a36a7l40"
+path="res://.godot/imported/icon_tv_play_3d.png-a7a029ec3407519bb4cacb19902b10ef.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/title_feedback.png"
-dest_files=["res://.godot/imported/title_feedback.png-5d784af5d2838b56dba1c3aa149f3905.ctex"]
+source_file="res://assets/ui/icon_tv_play_3d.png"
+dest_files=["res://.godot/imported/icon_tv_play_3d.png-a7a029ec3407519bb4cacb19902b10ef.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

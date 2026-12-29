@@ -1,8 +1,7 @@
-[gd_scene load_steps=4 format=3 uid="uid://stimpad_feedback"]
+[gd_scene load_steps=3 format=3 uid="uid://stimpad_feedback"]
 
 [ext_resource type="Script" path="res://scripts/ui/feedback_screen.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ui/bg_settings.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/ui/title_feedback.png" id="3"]
 
 [node name="FeedbackScreen" type="Control"]
 layout_mode = 3
@@ -51,7 +50,7 @@ theme_override_constants/margin_bottom = 10
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
 [node name="Top" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
@@ -65,138 +64,164 @@ text = "← Back"
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="TitleArt" type="TextureRect" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 42)
+[node name="Scroll" type="ScrollContainer" parent="Margin/VBox"]
 layout_mode = 2
-mouse_filter = 2
-texture = ExtResource("3")
-expand_mode = 1
-stretch_mode = 5
+size_flags_horizontal = 3
+size_flags_vertical = 3
+clip_contents = true
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
+scroll_deadzone = 24
 
-[node name="Subtitle" type="Label" parent="Margin/VBox"]
+[node name="Content" type="VBoxContainer" parent="Margin/VBox/Scroll"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="TitleWrap" type="VBoxContainer" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="Margin/VBox/Scroll/Content/TitleWrap"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+theme_override_colors/font_color = Color(0.96, 0.95, 0.92, 1)
+text = "Feedback"
+horizontal_alignment = 1
+
+[node name="TitleUnderline" type="PanelContainer" parent="Margin/VBox/Scroll/Content/TitleWrap"]
+custom_minimum_size = Vector2(92, 4)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="Subtitle" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.7, 0.78, 0.86, 1)
 text = "What’s working, broken, or missing — we’d love to know."
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="MetaCard" type="PanelContainer" parent="Margin/VBox"]
+[node name="MetaCard" type="PanelContainer" parent="Margin/VBox/Scroll/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="MetaMargin" type="MarginContainer" parent="Margin/VBox/MetaCard"]
+[node name="MetaMargin" type="MarginContainer" parent="Margin/VBox/Scroll/Content/MetaCard"]
 layout_mode = 2
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 8
 
-[node name="MetaRow" type="HBoxContainer" parent="Margin/VBox/MetaCard/MetaMargin"]
+[node name="MetaRow" type="HBoxContainer" parent="Margin/VBox/Scroll/Content/MetaCard/MetaMargin"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="OsBlock" type="VBoxContainer" parent="Margin/VBox/MetaCard/MetaMargin/MetaRow"]
+[node name="OsBlock" type="VBoxContainer" parent="Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 1
 
-[node name="OsLabel" type="Label" parent="Margin/VBox/MetaCard/MetaMargin/MetaRow/OsBlock"]
+[node name="OsLabel" type="Label" parent="Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow/OsBlock"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
 text = "OS"
 
-[node name="OsValue" type="Label" parent="Margin/VBox/MetaCard/MetaMargin/MetaRow/OsBlock"]
+[node name="OsValue" type="Label" parent="Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow/OsBlock"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.45, 0.9, 0.78, 1)
 text = "iOS"
 
-[node name="VersionBlock" type="VBoxContainer" parent="Margin/VBox/MetaCard/MetaMargin/MetaRow"]
+[node name="VersionBlock" type="VBoxContainer" parent="Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 1
 
-[node name="VersionLabel" type="Label" parent="Margin/VBox/MetaCard/MetaMargin/MetaRow/VersionBlock"]
+[node name="VersionLabel" type="Label" parent="Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow/VersionBlock"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
 text = "Version / build"
 horizontal_alignment = 2
 
-[node name="VersionValue" type="Label" parent="Margin/VBox/MetaCard/MetaMargin/MetaRow/VersionBlock"]
+[node name="VersionValue" type="Label" parent="Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow/VersionBlock"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.45, 0.9, 0.78, 1)
 text = "1.0.0"
 horizontal_alignment = 2
 
-[node name="FormCard" type="PanelContainer" parent="Margin/VBox"]
+[node name="FormCard" type="PanelContainer" parent="Margin/VBox/Scroll/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
 
-[node name="FormMargin" type="MarginContainer" parent="Margin/VBox/FormCard"]
+[node name="FormMargin" type="MarginContainer" parent="Margin/VBox/Scroll/Content/FormCard"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 12
 
-[node name="FormVBox" type="VBoxContainer" parent="Margin/VBox/FormCard/FormMargin"]
+[node name="FormVBox" type="VBoxContainer" parent="Margin/VBox/Scroll/Content/FormCard/FormMargin"]
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
-[node name="FeedbackHeading" type="Label" parent="Margin/VBox/FormCard/FormMargin/FormVBox"]
+[node name="FeedbackHeading" type="Label" parent="Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.55, 0.88, 0.78, 1)
 text = "Your feedback"
 
-[node name="FeedbackEdit" type="TextEdit" parent="Margin/VBox/FormCard/FormMargin/FormVBox"]
-custom_minimum_size = Vector2(0, 80)
+[node name="FeedbackEdit" type="TextEdit" parent="Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox"]
+custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
 placeholder_text = "What can we improve?"
 wrap_mode = 1
 
-[node name="EmailHeading" type="Label" parent="Margin/VBox/FormCard/FormMargin/FormVBox"]
+[node name="EmailHeading" type="Label" parent="Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.55, 0.88, 0.78, 1)
 text = "Email (optional)"
 
-[node name="EmailEdit" type="LineEdit" parent="Margin/VBox/FormCard/FormMargin/FormVBox"]
-custom_minimum_size = Vector2(0, 40)
+[node name="EmailEdit" type="LineEdit" parent="Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox"]
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 placeholder_text = "you@example.com"
 
-[node name="SoundsHeading" type="Label" parent="Margin/VBox/FormCard/FormMargin/FormVBox"]
+[node name="SoundsHeading" type="Label" parent="Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.55, 0.88, 0.78, 1)
 text = "Sounds to add (optional)"
 
-[node name="SoundsEdit" type="TextEdit" parent="Margin/VBox/FormCard/FormMargin/FormVBox"]
-custom_minimum_size = Vector2(0, 56)
+[node name="SoundsEdit" type="TextEdit" parent="Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox"]
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "e.g. fridge door, keyboard ASMR…"
 wrap_mode = 1
 
-[node name="SubmitBtn" type="Button" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 48)
+[node name="SubmitBtn" type="Button" parent="Margin/VBox/Scroll/Content"]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "Send feedback"
 
-[node name="StatusLabel" type="Label" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 16)
+[node name="StatusLabel" type="Label" parent="Margin/VBox/Scroll/Content"]
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.72, 0.9, 0.84, 1)
 text = ""
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="KeyboardSpacer" type="Control" parent="Margin/VBox/Scroll/Content"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+mouse_filter = 2

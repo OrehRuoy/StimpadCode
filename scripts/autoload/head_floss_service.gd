@@ -2,6 +2,8 @@ extends Node
 ## Head Flossing — bilateral LFO panning via AudioEffectPanner on the SFX bus.
 ## Global listening mode (Settings); applies to all sounds routed through SFX.
 
+signal head_floss_changed(enabled: bool)
+
 const BUS_NAME := "SFX"
 const RESET_LERP_SPEED := 6.0 ## How fast pan returns to center when disabled.
 
@@ -42,6 +44,21 @@ func set_enabled(enabled: bool, persist: bool = true) -> void:
 		LocalPrefs.save_prefs()
 		if AudioController.is_playing() and not AudioController.is_previewing():
 			LocalPrefs.capture_playback_session()
+	head_floss_changed.emit(enabled)
+
+
+func set_pan_speed(speed: float, persist: bool = true) -> void:
+	pan_speed = clampf(speed, 0.1, 1.0)
+	if persist:
+		LocalPrefs.head_floss_pan_speed = pan_speed
+		LocalPrefs.save_prefs()
+
+
+func set_pan_depth(depth: float, persist: bool = true) -> void:
+	pan_depth = clampf(depth, 0.2, 1.0)
+	if persist:
+		LocalPrefs.head_floss_pan_depth = pan_depth
+		LocalPrefs.save_prefs()
 
 
 func is_enabled() -> bool:

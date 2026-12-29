@@ -4,6 +4,37 @@ signal catalog_loaded
 
 const CATALOG_PATH := "res://data/sounds.json"
 const DEFAULT_ICON_SCALE := 1.14
+const MOOD_PREFIX := "mood:"
+const MOODS: Array[String] = ["Sleep", "Focus", "Calm", "Crisp & Tactile"]
+const MOOD_SOUND_IDS: Dictionary = {
+	"Sleep": [
+		"rain", "rain_metal_roof", "ocean_waves", "thunder", "brown_noise",
+		"pink_noise", "white_noise", "campfire", "night_crickets", "forest_insects",
+		"cat_purr", "heartbeat_slow", "fan_hum", "ac_hum", "dryer", "shower",
+		"flowing_water", "fridge_hum", "dishwasher", "washing_machine", "vacuum",
+	],
+	"Focus": [
+		"brown_noise", "pink_noise", "white_noise", "tv_static", "fan_hum",
+		"ac_hum", "os_loading_hum", "keyboard_typing", "keyboard_thock", "rain",
+		"rain_metal_roof", "flowing_water", "restaurant_crowd", "clock_tick",
+		"metronome", "microwave_hum", "vacuum", "campfire",
+	],
+	"Calm": [
+		"ocean_waves", "rain", "flowing_water", "tap_drip", "campfire",
+		"morning_birds", "night_crickets", "forest_insects", "cat_purr",
+		"heartbeat_slow", "wind_chimes", "xylophone", "triangle_ting", "shower",
+		"brown_noise", "pink_noise",
+	],
+	"Crisp & Tactile": [
+		"pen_click", "bubble_wrap", "camera_shutter", "circuit_breaker",
+		"fidget_click", "zipper", "magsafe_snap", "magnetic_fidget",
+		"keyboard_typing", "keyboard_thock", "nails_glass", "nails_plastic",
+		"nails_wood", "relay_click", "rotary_selector", "velcro", "light_switch",
+		"paper_crinkle", "ice_crunch", "popcorn_pop", "scissors_snip", "coin_drop",
+		"retro_game_notify", "cassette_deck", "unlock_chime", "bicycle_bell",
+		"doorbell", "school_bell", "toaster_pop", "oven_ding",
+	],
+}
 const ICON_SCALE_OVERRIDES := {
 	"fire_whistle": 1.08,
 	"police_siren": 1.08,
@@ -134,6 +165,31 @@ func get_free_sounds() -> Array[Dictionary]:
 		if str(sound.get("tier", "")) == "free":
 			free_list.append(sound)
 	return free_list
+
+
+func is_mood_filter(filter_id: String) -> bool:
+	return filter_id.begins_with(MOOD_PREFIX)
+
+
+func mood_name_from_filter(filter_id: String) -> String:
+	return filter_id.trim_prefix(MOOD_PREFIX)
+
+
+func sound_matches_mood(sound: Dictionary, mood_name: String) -> bool:
+	var ids: Variant = MOOD_SOUND_IDS.get(mood_name, [])
+	if not (ids is Array):
+		return false
+	return str(sound.get("id", "")) in (ids as Array)
+
+
+func get_moods_for_sounds(source: Array[Dictionary]) -> Array[String]:
+	var out: Array[String] = []
+	for mood_name in MOODS:
+		for sound in source:
+			if sound_matches_mood(sound, mood_name):
+				out.append(mood_name)
+				break
+	return out
 
 
 func _sorted_free_first(source: Array) -> Array[Dictionary]:

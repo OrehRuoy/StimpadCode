@@ -573,13 +573,6 @@
     "pt_BR": "Biblioteca completa",
     "ja": "全ライブラリ"
   },
-  "Gently pans sound left ↔ right in headphones (~every few seconds). Applies to all sounds while playing.": {
-    "de": "Schwenkt den Klang sanft links ↔ rechts in Kopfhörern (etwa alle paar Sekunden). Gilt für alle Sounds während der Wiedergabe.",
-    "es": "Mueve el sonido suavemente de izquierda ↔ derecha en los auriculares (cada pocos segundos). Vale para todos los sonidos.",
-    "fr": "Fait glisser le son doucement gauche ↔ droite dans le casque (toutes les quelques secondes). S’applique à tous les sons.",
-    "pt_BR": "Move o som suavemente da esquerda ↔ direita no fone (a cada poucos segundos). Vale para todos os sons.",
-    "ja": "ヘッドホンで音を左右にゆっくり動かします（数秒ごと）。再生中のすべての音に適用されます。"
-  },
   "Got it": {
     "de": "Verstanden",
     "es": "Entendido",
@@ -649,13 +642,6 @@
     "fr": "Les achats ne sont pas encore liés sur cette plateforme.",
     "pt_BR": "As compras ainda não estão ligadas nesta plataforma.",
     "ja": "このプラットフォームでは購入がまだ接続されていません。"
-  },
-  "In Settings, turn on Head Flossing to gently pan sounds left ↔ right in headphones.": {
-    "de": "Aktiviere in den Einstellungen den Stereo-Schwenk, damit Sounds im Kopfhörer sanft links ↔ rechts wandern.",
-    "es": "En Ajustes, activa el balanceo estéreo para mover los sonidos suavemente de izquierda ↔ derecha en los auriculares.",
-    "fr": "Dans Réglages, activez le balayage stéréo pour faire glisser les sons gauche ↔ droite dans le casque.",
-    "pt_BR": "Em Ajustes, ative a varredura estéreo para mover os sons suavemente da esquerda ↔ direita no fone.",
-    "ja": "設定でステレオパンをオンにすると、ヘッドホンで音が左右にゆっくり動きます。"
   },
   "Jacket Zipper Pull": {
     "de": "Reißverschluss",
@@ -827,10 +813,10 @@
   },
   "No favorites yet.\nTap the heart on a sound to save it here.": {
     "de": "Noch keine Favoriten.\nTippe auf das Herz bei einem Sound, um ihn hier zu speichern.",
-    "es": "Aún no hay favoritos.\nToca el corazón de un sonido para guardarlo aquí.",
-    "fr": "Pas encore de favoris.\nTouchez le cœur d’un son pour l’enregistrer ici.",
-    "pt_BR": "Ainda não há favoritos.\nToque no coração de um som para salvá-lo aqui.",
-    "ja": "お気に入りはまだありません。\n音のハートをタップすると、ここに保存されます。"
+    "es": "Aún no hay favoritos.\nToca el corazón en un sonido para guardarlo aquí.",
+    "fr": "Aucun favori pour l’instant.\nTouchez le cœur sur un son pour l’enregistrer ici.",
+    "pt_BR": "Nenhum favorito ainda.\nToque no coração de um som para salvá-lo aqui.",
+    "ja": "お気に入りはまだありません。\n音のハートをタップするとここに保存されます。"
   },
   "No free sounds in this category.": {
     "de": "Keine kostenlosen Sounds in dieser Kategorie.",
@@ -847,11 +833,11 @@
     "ja": "復元できる購入が見つかりません。"
   },
   "No recent sounds yet.\nPlay something and it will show up here.": {
-    "de": "Noch keine zuletzt gespielten Sounds.\nSpiel etwas ab, dann erscheint es hier.",
+    "de": "Noch keine letzten Sounds.\nSpiele etwas ab, dann erscheint es hier.",
     "es": "Aún no hay sonidos recientes.\nReproduce algo y aparecerá aquí.",
-    "fr": "Pas encore de sons récents.\nLancez-en un et il apparaîtra ici.",
-    "pt_BR": "Ainda não há sons recentes.\nToque algo e ele aparece aqui.",
-    "ja": "最近の音はまだありません。\n再生すると、ここに表示されます。"
+    "fr": "Aucun son récent pour l’instant.\nLancez un son et il apparaîtra ici.",
+    "pt_BR": "Nenhum som recente ainda.\nReproduza algo e ele aparecerá aqui.",
+    "ja": "最近のサウンドはまだありません。\n再生するとここに表示されます。"
   },
   "No sounds in this filter.": {
     "de": "Keine Sounds in diesem Filter.",
@@ -987,10 +973,10 @@
     "ja": "もう一度"
   },
   "Playing": {
-    "de": "Wiedergabe",
+    "de": "Läuft",
     "es": "Reproduciendo",
     "fr": "Lecture",
-    "pt_BR": "Reproduzindo",
+    "pt_BR": "Tocando",
     "ja": "再生中"
   },
   "Please enter some feedback.": {
@@ -1413,13 +1399,6 @@
     "pt_BR": "Metrô",
     "ja": "地下鉄"
   },
-  "Tap ripples": {
-    "de": "Tipp-Wellen",
-    "es": "Ondas al tocar",
-    "fr": "Ondes au toucher",
-    "pt_BR": "Ondas ao tocar",
-    "ja": "タップの波紋"
-  },
   "Tap Ripples": {
     "de": "Tipp-Wellen",
     "es": "Ondas al tocar",
@@ -1818,5 +1797,446 @@
     "fr": "Votre avis",
     "pt_BR": "Seu feedback",
     "ja": "フィードバック"
+  },
+  "Gently pans sound left to right in headphones (~every few seconds). Applies to all sounds while playing.": {
+    "de": "Schwenkt den Klang sanft von links nach rechts in Kopfhörern (etwa alle paar Sekunden). Gilt für alle Sounds während der Wiedergabe.",
+    "es": "Mueve el sonido suavemente de izquierda a derecha en los auriculares (cada pocos segundos). Vale para todos los sonidos.",
+    "fr": "Fait glisser le son doucement de gauche à droite dans le casque (toutes les quelques secondes). S’applique à tous les sons.",
+    "pt_BR": "Move o som suavemente da esquerda para a direita no fone (a cada poucos segundos). Vale para todos os sons.",
+    "ja": "ヘッドホンで音を左右にゆっくり動かします（数秒ごと）。再生中のすべての音に適用されます。"
+  },
+  "In Settings, turn on Head Flossing to gently pan sounds left to right in headphones.": {
+    "de": "Aktiviere in den Einstellungen den Stereo-Schwenk, um Klänge in Kopfhörern sanft von links nach rechts zu bewegen.",
+    "es": "En Ajustes, activa Balanceo estéreo para mover los sonidos suavemente de izquierda a derecha en los auriculares.",
+    "fr": "Dans Réglages, active Balayage stéréo pour faire glisser les sons de gauche à droite dans le casque.",
+    "pt_BR": "Em Ajustes, ative Varredura estéreo para mover os sons suavemente da esquerda para a direita nos fones.",
+    "ja": "設定でステレオパンをオンにすると、ヘッドホンで音が左右にやさしく動きます。"
+  },
+  "If you have a moment, a quick App Store review helps others discover the app. We'd really appreciate it!": {
+    "de": "Wenn du einen Moment Zeit hast, hilft eine kurze App Store-Bewertung anderen, die App zu entdecken. Vielen Dank!",
+    "es": "Si tienes un momento, una breve reseña en el App Store ayuda a otros a descubrir la app. ¡Te lo agradecemos mucho!",
+    "fr": "Si vous avez un instant, un rapide avis sur l’App Store aide d’autres personnes à découvrir l’app. Merci beaucoup !",
+    "pt_BR": "Se você tiver um momento, uma avaliação rápida na App Store ajuda outras pessoas a descobrir o app. Agradecemos muito!",
+    "ja": "お時間があれば、App Storeでレビューをいただけると励みになります。"
+  },
+  "If you have a moment, a quick review on Google Play helps others discover the app. We'd really appreciate it!": {
+    "de": "Wenn du einen Moment Zeit hast, hilft eine kurze Bewertung bei Google Play anderen, die App zu entdecken. Vielen Dank!",
+    "es": "Si tienes un momento, una breve reseña en Google Play ayuda a otros a descubrir la app. ¡Te lo agradecemos mucho!",
+    "fr": "Si vous avez un instant, un rapide avis sur Google Play aide d’autres personnes à découvrir l’app. Merci beaucoup !",
+    "pt_BR": "Se você tiver um momento, uma avaliação rápida no Google Play ajuda outras pessoas a descobrir o app. Agradecemos muito!",
+    "ja": "お時間があれば、Google Playでレビューをいただけると励みになります。"
+  },
+  "If you have a moment, a quick review helps others discover the app. We'd really appreciate it!": {
+    "de": "Wenn du einen Moment Zeit hast, hilft eine kurze Bewertung anderen, die App zu entdecken. Vielen Dank!",
+    "es": "Si tienes un momento, una breve reseña ayuda a otros a descubrir la app. ¡Te lo agradecemos mucho!",
+    "fr": "Si vous avez un instant, un rapide avis aide d’autres personnes à découvrir l’app. Merci beaucoup !",
+    "pt_BR": "Se você tiver um momento, uma avaliação rápida ajuda outras pessoas a descobrir o app. Agradecemos muito!",
+    "ja": "お時間があれば、レビューをいただけると励みになります。"
+  },
+  "No ad is available right now. Try again in a moment.": {
+    "de": "Gerade ist keine Werbung verfügbar. Bitte versuche es gleich noch einmal.",
+    "es": "No hay ningún anuncio disponible ahora mismo. Inténtalo de nuevo en un momento.",
+    "fr": "Aucune pub n’est disponible pour le moment. Réessayez dans un instant.",
+    "pt_BR": "Nenhum anúncio disponível agora. Tente novamente em instantes.",
+    "ja": "現在利用できる広告がありません。しばらくしてからもう一度お試しください。"
+  },
+  "One-time purchase through Google Play. Restore it on any device signed into the same Google account.": {
+    "de": "Einmaliger Kauf über Google Play. Auf jedem Gerät mit demselben Google-Konto wiederherstellbar.",
+    "es": "Compra única a través de Google Play. Restáurala en cualquier dispositivo con la misma cuenta de Google.",
+    "fr": "Achat unique via Google Play. Restaurez-le sur tout appareil connecté au même compte Google.",
+    "pt_BR": "Compra única pelo Google Play. Restaure em qualquer dispositivo com a mesma conta Google.",
+    "ja": "Google Playでの買い切り購入です。同じGoogleアカウントの端末で復元できます。"
+  },
+  "One-time purchase through the App Store. Restore it on any device signed into the same Apple ID.": {
+    "de": "Einmaliger Kauf über den App Store. Auf jedem Gerät mit derselben Apple-ID wiederherstellbar.",
+    "es": "Compra única a través del App Store. Restáurala en cualquier dispositivo con el mismo Apple ID.",
+    "fr": "Achat unique via l’App Store. Restaurez-le sur tout appareil connecté au même identifiant Apple.",
+    "pt_BR": "Compra única pela App Store. Restaure em qualquer dispositivo com o mesmo ID Apple.",
+    "ja": "App Storeでの買い切り購入です。同じApple IDの端末で復元できます。"
+  },
+  "Open a partner app": {
+    "de": "Partner-App öffnen",
+    "es": "Abrir una app asociada",
+    "fr": "Ouvrir une app partenaire",
+    "pt_BR": "Abrir app parceiro",
+    "ja": "パートナーアプリを開く"
+  },
+  "Purchase timed out": {
+    "de": "Kauf-Zeitüberschreitung",
+    "es": "La compra agotó el tiempo",
+    "fr": "Délai d’achat dépassé",
+    "pt_BR": "Tempo de compra esgotado",
+    "ja": "購入がタイムアウトしました"
+  },
+  "Tap Watch Ad to try again.": {
+    "de": "Tippe auf „Werbung ansehen“, um es erneut zu versuchen.",
+    "es": "Toca Ver anuncio para intentarlo de nuevo.",
+    "fr": "Touchez Voir une pub pour réessayer.",
+    "pt_BR": "Toque em Ver anúncio para tentar novamente.",
+    "ja": "もう一度試すには「広告を見る」をタップしてください。"
+  },
+  "Unlock StimPad Plus": {
+    "de": "StimPad Plus freischalten",
+    "es": "Desbloquear StimPad Plus",
+    "fr": "Débloquer StimPad Plus",
+    "pt_BR": "Desbloquear StimPad Plus",
+    "ja": "StimPad Plusを解除"
+  },
+  "Watch Ad": {
+    "de": "Werbung ansehen",
+    "es": "Ver anuncio",
+    "fr": "Voir une pub",
+    "pt_BR": "Ver anúncio",
+    "ja": "広告を見る"
+  },
+  "Search sounds…": {
+    "de": "Sounds suchen…",
+    "es": "Buscar sonidos…",
+    "fr": "Rechercher des sons…",
+    "pt_BR": "Buscar sons…",
+    "ja": "サウンドを検索…"
+  },
+  "No sounds match \"%s\".": {
+    "de": "Keine Sounds für „%s“ gefunden.",
+    "es": "Ningún sonido coincide con \"%s\".",
+    "fr": "Aucun son ne correspond à « %s ».",
+    "pt_BR": "Nenhum som encontrado para \"%s\".",
+    "ja": "「%s」に一致する音はありません。"
+  },
+  "Head Floss  On": {
+    "de": "Schwenk  An",
+    "es": "Balanceo  Sí",
+    "fr": "Balayage  Oui",
+    "pt_BR": "Varredura  On",
+    "ja": "パン  オン"
+  },
+  "Head Floss  Off": {
+    "de": "Schwenk  Aus",
+    "es": "Balanceo  No",
+    "fr": "Balayage  Non",
+    "pt_BR": "Varredura  Off",
+    "ja": "パン  オフ"
+  },
+  "Pan Speed  ·  %s": {
+    "de": "Schwenktempo  ·  %s",
+    "es": "Velocidad  ·  %s",
+    "fr": "Vitesse  ·  %s",
+    "pt_BR": "Velocidade  ·  %s",
+    "ja": "パン速度  ·  %s"
+  },
+  "Slow": {
+    "de": "Langsam",
+    "es": "Lento",
+    "fr": "Lent",
+    "pt_BR": "Lento",
+    "ja": "ゆっくり"
+  },
+  "Calm": {
+    "de": "Ruhe",
+    "es": "Calma",
+    "fr": "Calme",
+    "pt_BR": "Calma",
+    "ja": "リラックス"
+  },
+  "Medium": {
+    "de": "Mittel",
+    "es": "Medio",
+    "fr": "Moyen",
+    "pt_BR": "Médio",
+    "ja": "ふつう"
+  },
+  "Brisk": {
+    "de": "Flott",
+    "es": "Ágil",
+    "fr": "Vif",
+    "pt_BR": "Rápido",
+    "ja": "はやめ"
+  },
+  "Pan Width  ·  %.0f%%": {
+    "de": "Stereo-Breite  ·  %.0f%%",
+    "es": "Amplitud  ·  %.0f%%",
+    "fr": "Largeur stéréo  ·  %.0f%%",
+    "pt_BR": "Largura  ·  %.0f%%",
+    "ja": "パン幅  ·  %.0f%%"
+  },
+  "Keep Screen Awake": {
+    "de": "Bildschirm an lassen",
+    "es": "Mantener pantalla encendida",
+    "fr": "Garder l’écran allumé",
+    "pt_BR": "Manter tela ligada",
+    "ja": "画面をスリープしない"
+  },
+  "Keeps the screen on while a sound plays so sleep timers don't pause.": {
+    "de": "Lässt den Bildschirm während der Wiedergabe an, damit Timer nicht pausieren.",
+    "es": "Mantiene la pantalla encendida mientras suena un audio para que el temporizador no se pause.",
+    "fr": "Garde l’écran allumé pendant la lecture pour que le minuteur ne s’arrête pas.",
+    "pt_BR": "Mantém a tela ligada enquanto um som toca para o timer não pausar.",
+    "ja": "再生中は画面を点灯したままにし、タイマーが一時停止するのを防ぎます。"
+  },
+  "Dim Screen": {
+    "de": "Abdunkeln",
+    "es": "Atenuar",
+    "fr": "Mode nuit",
+    "pt_BR": "Escurecer",
+    "ja": "画面を暗く"
+  },
+  "Tap anywhere to wake": {
+    "de": "Zum Aufwecken tippen",
+    "es": "Toca cualquier lugar para volver",
+    "fr": "Touchez n’importe où pour réveiller",
+    "pt_BR": "Toque em qualquer lugar para voltar",
+    "ja": "画面をタップして戻る"
+  },
+  "%s left": {
+    "de": "noch %s",
+    "es": "quedan %s",
+    "fr": "%s restant",
+    "pt_BR": "%s restantes",
+    "ja": "残り %s"
+  },
+  "Reset": {
+    "de": "Zurücksetzen",
+    "es": "Restablecer",
+    "fr": "Réinitialiser",
+    "pt_BR": "Redefinir",
+    "ja": "リセット"
+  },
+  "Clear search": {
+    "de": "Suche leeren",
+    "es": "Borrar búsqueda",
+    "fr": "Effacer la recherche",
+    "pt_BR": "Limpar busca",
+    "ja": "検索をクリア"
+  },
+  "All sounds": {
+    "de": "Alle Sounds",
+    "es": "Todos los sonidos",
+    "fr": "Tous les sons",
+    "pt_BR": "Todos os sons",
+    "ja": "すべての音"
+  },
+  "By Mood": {
+    "de": "Nach Stimmung",
+    "es": "Por ambiente",
+    "fr": "Par ambiance",
+    "pt_BR": "Por clima",
+    "ja": "気分で選ぶ"
+  },
+  "By Category": {
+    "de": "Nach Kategorie",
+    "es": "Por categoría",
+    "fr": "Par catégorie",
+    "pt_BR": "Por categoria",
+    "ja": "カテゴリで選ぶ"
+  },
+  "Sleep": {
+    "de": "Schlaf",
+    "es": "Dormir",
+    "fr": "Sommeil",
+    "pt_BR": "Dormir",
+    "ja": "睡眠"
+  },
+  "Focus": {
+    "de": "Fokus",
+    "es": "Concentración",
+    "fr": "Concentration",
+    "pt_BR": "Foco",
+    "ja": "集中"
+  },
+  "Crisp & Tactile": {
+    "de": "Klar & taktil",
+    "es": "Nítido y táctil",
+    "fr": "Net & tactile",
+    "pt_BR": "Nítido e tátil",
+    "ja": "カチッと系"
+  },
+  "Mixes": {
+    "de": "Mixe",
+    "es": "Mezclas",
+    "fr": "Mix",
+    "pt_BR": "Mixagens",
+    "ja": "ミックス"
+  },
+  "+ Layer": {
+    "de": "+ Ebene",
+    "es": "+ Capa",
+    "fr": "+ Couche",
+    "pt_BR": "+ Camada",
+    "ja": "+ 重ねる"
+  },
+  "Sound Mixer": {
+    "de": "Sound-Mixer",
+    "es": "Mezclador",
+    "fr": "Mixeur",
+    "pt_BR": "Mixer",
+    "ja": "サウンドミキサー"
+  },
+  "+ New Mix": {
+    "de": "+ Neuer Mix",
+    "es": "+ Nueva mezcla",
+    "fr": "+ Nouveau mix",
+    "pt_BR": "+ Nova mixagem",
+    "ja": "+ 新しいミックス"
+  },
+  "Your Mixes": {
+    "de": "Deine Mixe",
+    "es": "Tus mezclas",
+    "fr": "Vos mix",
+    "pt_BR": "Suas mixagens",
+    "ja": "保存したミックス"
+  },
+  "Starter Mixes": {
+    "de": "Starter-Mixe",
+    "es": "Mezclas iniciales",
+    "fr": "Mix de départ",
+    "pt_BR": "Mixagens iniciais",
+    "ja": "おすすめミックス"
+  },
+  "Rainy Campfire": {
+    "de": "Regen & Lagerfeuer",
+    "es": "Lluvia y hoguera",
+    "fr": "Pluie et feu",
+    "pt_BR": "Chuva e fogueira",
+    "ja": "雨とたき火"
+  },
+  "Focus Fan": {
+    "de": "Fokus-Ventilator",
+    "es": "Ventilador de enfoque",
+    "fr": "Ventilateur focus",
+    "pt_BR": "Ventilador foco",
+    "ja": "集中ファン"
+  },
+  "Ocean Breeze": {
+    "de": "Meeresbrise",
+    "es": "Brisa marina",
+    "fr": "Brise marine",
+    "pt_BR": "Brisa do mar",
+    "ja": "潮風と時計"
+  },
+  "+ Add sound": {
+    "de": "+ Sound hinzufügen",
+    "es": "+ Añadir sonido",
+    "fr": "+ Ajouter un son",
+    "pt_BR": "+ Adicionar som",
+    "ja": "+ 音を追加"
+  },
+  "Add a sound": {
+    "de": "Sound hinzufügen",
+    "es": "Añadir sonido",
+    "fr": "Ajouter un son",
+    "pt_BR": "Adicionar som",
+    "ja": "音を追加"
+  },
+  "Add more layers with Plus": {
+    "de": "Mehr Ebenen mit Plus",
+    "es": "Más capas con Plus",
+    "fr": "Plus de couches avec Plus",
+    "pt_BR": "Mais camadas com Plus",
+    "ja": "Plusでさらに重ねる"
+  },
+  "Save Mix": {
+    "de": "Mix speichern",
+    "es": "Guardar mezcla",
+    "fr": "Enregistrer le mix",
+    "pt_BR": "Salvar mixagem",
+    "ja": "ミックスを保存"
+  },
+  "Mix name…": {
+    "de": "Mix-Name…",
+    "es": "Nombre de mezcla…",
+    "fr": "Nom du mix…",
+    "pt_BR": "Nome da mixagem…",
+    "ja": "ミックス名…"
+  },
+  "Added": {
+    "de": "Aktiv",
+    "es": "Añadido",
+    "fr": "Ajouté",
+    "pt_BR": "Adicionado",
+    "ja": "追加済み"
+  },
+  "%d / %d layers": {
+    "de": "%d / %d Ebenen",
+    "es": "%d / %d capas",
+    "fr": "%d / %d couches",
+    "pt_BR": "%d / %d camadas",
+    "ja": "%d / %d レイヤー"
+  },
+  "%d / %d free layers · Plus unlocks 4": {
+    "de": "%d / %d gratis · Plus: bis zu 4",
+    "es": "%d / %d gratis · Plus: hasta 4",
+    "fr": "%d / %d gratuit · Plus : jusqu’à 4",
+    "pt_BR": "%d / %d grátis · Plus: até 4",
+    "ja": "無料 %d / %d · Plusで最大4つ"
+  },
+  "2 free sounds": {
+    "de": "2 kostenlose Sounds",
+    "es": "2 sonidos gratis",
+    "fr": "2 sons gratuits",
+    "pt_BR": "2 sons grátis",
+    "ja": "無料サウンド2つ"
+  },
+  "%d sounds": {
+    "de": "%d Sounds",
+    "es": "%d sonidos",
+    "fr": "%d sons",
+    "pt_BR": "%d sons",
+    "ja": "%d つの音"
+  },
+  "%d sounds · Saved": {
+    "de": "%d Sounds · Gespeichert",
+    "es": "%d sonidos · Guardado",
+    "fr": "%d sons · Enregistré",
+    "pt_BR": "%d sons · Salvo",
+    "ja": "%d つの音 · 保存済み"
+  },
+  "%d sounds · %s": {
+    "de": "%d Sounds · %s",
+    "es": "%d sonidos · %s",
+    "fr": "%d sons · %s",
+    "pt_BR": "%d sons · %s",
+    "ja": "%d つの音 · %s"
+  },
+  "Looping": {
+    "de": "Endlosschleife",
+    "es": "En bucle",
+    "fr": "En boucle",
+    "pt_BR": "Em loop",
+    "ja": "ループ再生"
+  },
+  "Repeating": {
+    "de": "Wiederholt sich",
+    "es": "Repitiendo",
+    "fr": "Répétition",
+    "pt_BR": "Repetindo",
+    "ja": "繰り返し再生"
+  },
+  "No saved mixes yet.\nBuild a mix and tap Save (StimPad Plus).": {
+    "de": "Noch keine Mixe gespeichert.\nErstelle einen Mix und tippe auf Speichern (StimPad Plus).",
+    "es": "Aún no hay mezclas guardadas.\nCrea una y toca Guardar (StimPad Plus).",
+    "fr": "Aucun mix enregistré.\nCréez-en un et touchez Enregistrer (StimPad Plus).",
+    "pt_BR": "Nenhuma mixagem salva ainda.\nMonte uma e toque em Salvar (StimPad Plus).",
+    "ja": "保存されたミックスはまだありません。\n音を重ねて「保存」をタップしましょう（Plus）。"
+  },
+  "Tap + Add sound to build your mix.": {
+    "de": "Tippe auf + Sound hinzufügen, um deinen Mix zu starten.",
+    "es": "Toca + Añadir sonido para crear tu mezcla.",
+    "fr": "Touchez + Ajouter un son pour créer votre mix.",
+    "pt_BR": "Toque em + Adicionar som para montar sua mixagem.",
+    "ja": "「+ 音を追加」をタップしてミックスを作成しましょう。"
+  },
+  "Delete": {
+    "de": "Löschen",
+    "es": "Eliminar",
+    "fr": "Supprimer",
+    "pt_BR": "Excluir",
+    "ja": "削除"
+  },
+  "Close": {
+    "de": "Schließen",
+    "es": "Cerrar",
+    "fr": "Fermer",
+    "pt_BR": "Fechar",
+    "ja": "閉じる"
   }
 }

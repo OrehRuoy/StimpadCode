@@ -140,7 +140,58 @@ text = "Head Flossing"
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
-text = "Gently pans sound left ↔ right in headphones (~every few seconds). Applies to all sounds while playing."
+text = "Gently pans sound left to right in headphones (~every few seconds). Applies to all sounds while playing."
+autowrap_mode = 3
+
+[node name="HeadFlossOptions" type="MarginContainer" parent="Margin/VBox/Scroll/Content"]
+visible = false
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_right = 6
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Scroll/Content/HeadFlossOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeadFlossSpeedLabel" type="Label" parent="Margin/VBox/Scroll/Content/HeadFlossOptions/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.84, 0.9, 0.95, 1)
+text = "Pan Speed  ·  Calm"
+
+[node name="HeadFlossSpeedSlider" type="HSlider" parent="Margin/VBox/Scroll/Content/HeadFlossOptions/VBox"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+min_value = 0.1
+max_value = 1.0
+step = 0.05
+value = 0.4
+
+[node name="HeadFlossDepthLabel" type="Label" parent="Margin/VBox/Scroll/Content/HeadFlossOptions/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.84, 0.9, 0.95, 1)
+text = "Pan Width  ·  75%"
+
+[node name="HeadFlossDepthSlider" type="HSlider" parent="Margin/VBox/Scroll/Content/HeadFlossOptions/VBox"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+min_value = 0.2
+max_value = 1.0
+step = 0.05
+value = 0.75
+
+[node name="KeepAwakeBtn" type="CheckButton" parent="Margin/VBox/Scroll/Content"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+button_pressed = true
+text = "Keep Screen Awake"
+
+[node name="KeepAwakeHint" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.65, 0.72, 0.8, 1)
+text = "Keeps the screen on while a sound plays so sleep timers don't pause."
 autowrap_mode = 3
 
 [node name="HapticsBtn" type="CheckButton" parent="Margin/VBox/Scroll/Content"]

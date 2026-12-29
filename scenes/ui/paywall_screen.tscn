@@ -1,14 +1,15 @@
-[gd_scene load_steps=10 format=3 uid="uid://stimpad_paywall"]
+[gd_scene load_steps=11 format=3 uid="uid://stimpad_paywall"]
 
 [ext_resource type="Script" path="res://scripts/ui/paywall_screen.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ui/bg_paywall.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/ui/paywall_hero.png" id="3"]
 [ext_resource type="Texture2D" path="res://assets/ui/paywall_perks.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/ui/btn_unlock_plus.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_coral_blank.png" id="5"]
 [ext_resource type="Texture2D" path="res://assets/ui/title_stimpad_plus.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/ui/btn_watch_ad.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_mint_blank.png" id="7"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_watch_ad.png" id="8"]
-[ext_resource type="Texture2D" path="res://assets/ui/btn_restore.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_plus_mint_3d.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_tv_play_3d.png" id="10"]
 
 [node name="PaywallScreen" type="Control"]
 layout_mode = 3
@@ -144,7 +145,7 @@ autowrap_mode = 2
 
 [node name="WatchWrap" type="Control" parent="Margin/VBox"]
 visible = false
-custom_minimum_size = Vector2(0, 92)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -159,6 +160,41 @@ mouse_filter = 2
 texture = ExtResource("7")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="WatchContent" type="HBoxContainer" parent="Margin/VBox/WatchWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_right = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="WatchIcon" type="TextureRect" parent="Margin/VBox/WatchWrap/WatchContent"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("10")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WatchLabel" type="Label" parent="Margin/VBox/WatchWrap/WatchContent"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.99, 0.96, 0.89, 1)
+theme_override_colors/font_shadow_color = Color(0.08, 0.28, 0.24, 0.5)
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 0
+text = "Watch Ad"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="WatchAdBtn" type="Button" parent="Margin/VBox/WatchWrap"]
 layout_mode = 1
@@ -188,11 +224,11 @@ mouse_filter = 2
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.82, 0.92, 0.88, 1)
-text = "Unlock until midnight"
+text = "Plus free for 20 min"
 horizontal_alignment = 1
 
 [node name="BuyWrap" type="Control" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 108)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -207,6 +243,41 @@ mouse_filter = 2
 texture = ExtResource("5")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="BuyContent" type="HBoxContainer" parent="Margin/VBox/BuyWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_right = -22.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="BuyIcon" type="TextureRect" parent="Margin/VBox/BuyWrap/BuyContent"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("9")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BuyLabel" type="Label" parent="Margin/VBox/BuyWrap/BuyContent"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.99, 0.96, 0.89, 1)
+theme_override_colors/font_shadow_color = Color(0.38, 0.1, 0.06, 0.5)
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 0
+text = "Unlock StimPad Plus"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="BuyBtn" type="Button" parent="Margin/VBox/BuyWrap"]
 layout_mode = 1
@@ -226,7 +297,7 @@ text = "$4.99 · one-time"
 horizontal_alignment = 1
 
 [node name="RestoreWrap" type="Control" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -238,9 +309,28 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("9")
+texture = ExtResource("5")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="RestoreLabel" type="Label" parent="Margin/VBox/RestoreWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_right = -22.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.99, 0.96, 0.89, 1)
+theme_override_colors/font_shadow_color = Color(0.38, 0.1, 0.06, 0.5)
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 0
+text = "Restore Purchases"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="RestoreBtn" type="Button" parent="Margin/VBox/RestoreWrap"]
 layout_mode = 1

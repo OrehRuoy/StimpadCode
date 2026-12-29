@@ -17,8 +17,33 @@ const _LOCALE_BY_LANGUAGE := {
 
 
 func _ready() -> void:
+	_install_font_fallbacks()
 	_load_messages()
 	TranslationServer.set_locale(_locale_for_device())
+
+
+func _install_font_fallbacks() -> void:
+	var theme: Theme = ThemeDB.get_project_theme()
+	if theme == null:
+		return
+	var font := theme.default_font
+	if font == null or not (font is FontFile):
+		return
+	var font_file := font as FontFile
+	if not font_file.fallbacks.is_empty():
+		return
+	var sys_font := SystemFont.new()
+	sys_font.font_names = PackedStringArray([
+		"Hiragino Sans",
+		"Noto Sans JP",
+		"Noto Sans CJK JP",
+		"Yu Gothic UI",
+		"Segoe UI Symbol",
+		"Apple Symbols",
+		"sans-serif",
+	])
+	sys_font.allow_system_fallback = true
+	font_file.fallbacks = [sys_font]
 
 
 func _locale_for_device() -> String:

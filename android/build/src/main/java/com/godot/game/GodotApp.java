@@ -33,6 +33,7 @@ package com.godot.game;
 import org.godotengine.godot.Godot;
 import org.godotengine.godot.GodotActivity;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -77,7 +78,21 @@ public class GodotApp extends GodotActivity {
 		EdgeToEdge.enable(this);
 		super.onCreate(savedInstanceState);
 		instance = this;
+		DailyReminderBridge.handleLaunchIntent(getIntent());
 		DeviceLayoutBridge.refresh();
+	}
+
+	@Override
+	public void onNewIntent(Intent intent) {
+		super.onNewIntent(intent);
+		setIntent(intent);
+		DailyReminderBridge.handleLaunchIntent(intent);
+	}
+
+	@Override
+	public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+		DailyReminderBridge.onRequestPermissionsResult(requestCode, permissions, grantResults);
 	}
 
 	@Override

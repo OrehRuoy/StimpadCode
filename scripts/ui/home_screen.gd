@@ -24,7 +24,8 @@ const POPUP_FONT_PHONE := 19
 const POPUP_FONT_TABLET := 22
 
 @onready var _margin: MarginContainer = $Margin
-@onready var _grid: GridContainer = $Margin/VBox/Scroll/Grid
+@onready var _grid: GridContainer = $Margin/VBox/Scroll/ScrollContent/Grid
+@onready var _bottom_spacer: Control = $Margin/VBox/Scroll/ScrollContent/BottomSpacer
 @onready var _scroll: ScrollContainer = $Margin/VBox/Scroll
 @onready var _empty_state: Label = $Margin/VBox/EmptyState
 @onready var _settings_btn: Button = $SettingsBtn
@@ -35,16 +36,22 @@ const POPUP_FONT_TABLET := 22
 @onready var _scope_scroll: ScrollContainer = $Margin/VBox/ScopeScroll
 @onready var _scope_row: HBoxContainer = $Margin/VBox/ScopeScroll/ScopeRow
 @onready var _category_select: OptionButton = $Margin/VBox/CategorySelect
-@onready var _features_banner: HBoxContainer = $Margin/VBox/FeaturesBanner
-@onready var _features_dismiss: Button = $Margin/VBox/FeaturesBanner/FeaturesDismiss
+@onready var _search_input: LineEdit = $Margin/VBox/SearchRow/SearchInput
+@onready var _search_clear: Button = $Margin/VBox/SearchRow/SearchClear
 @onready var _dev_menu: OptionButton = $Margin/VBox/DevMenu
 
 var _selected_scope: String = "All"
 var _selected_sound_category: String = "All"
+var _search_query: String = ""
+var _search_timer: Timer
+var _library_timer: Timer
 var _last_columns: int = -1
-var _scope_ids: Array[String] = ["All", "Free", "Favorites", "Recent"]
+var _scope_ids: Array[String] = ["All", "Free", "Favorites", "Recent", "Mixes"]
 var _category_ids: Array[String] = []
 var _scope_chips: Dictionary = {} ## id -> Button
+var _mixes_scroll: ScrollContainer
+var _mixes_box: VBoxContainer
+var _mixes_bottom_spacer: Control
 var _scope_fade: TextureRect
 var _shared_thumb_mat: ShaderMaterial
 var _syncing_dev_menu: bool = false
@@ -75,12 +82,25 @@ func _ready() -> void:
 	_settings_btn.pressed.connect(_on_settings_pressed)
 	_plus_btn.pressed.connect(_on_plus_pressed)
 	_category_select.item_selected.connect(_on_category_item_selected)
-	_features_dismiss.pressed.connect(_on_features_dismiss)
+	_search_timer = Timer.new()
+	_search_timer.wait_time = 0.12
+	_search_timer.one_shot = true
+	_search_timer.timeout.connect(_refresh_grid)
+	add_child(_search_timer)
+	_library_timer = Timer.new()
+	_library_timer.wait_time = 1.0
+	_library_timer.one_shot = false
+	_library_timer.timeout.connect(_on_library_tick)
+	add_child(_library_timer)
+	_search_input.text_changed.connect(_on_search_changed)
+	_search_clear.pressed.connect(_on_search_clear)
+	_style_search_bar()
 	Entitlements.plus_changed.connect(_on_plus_changed)
 	Entitlements.temp_unlocks_changed.connect(_refresh_grid)
 	Entitlements.temp_unlocks_changed.connect(_rebuild_play_again)
 	Entitlements.temp_unlocks_changed.connect(_refresh_library_banner)
 	Entitlements.temp_unlocks_changed.connect(_refresh_reward_offer)
+	LocalPrefs.saved_mixes_changed.connect(_rebuild_mixes_view)
 	AdsService.rewarded_became_ready.connect(func() -> void: _refresh_reward_offer())
 	AdsService.privacy_choices_availability_changed.connect(func(_available: bool) -> void: _refresh_reward_offer())
 	visibility_changed.connect(_on_home_visibility_changed)
@@ -92,7 +112,6 @@ func _ready() -> void:
 		_logo.texture = load("res://assets/branding/logo_wordmark.png")
 	_style_top_buttons()
 	_setup_dev_menu()
-	_refresh_features_banner()
 	_scroll.scroll_deadzone = 24
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -107,9 +126,13 @@ func _ready() -> void:
 	_rebuild_filters()
 	_build_play_again()
 	_build_library_banner()
+	_build_mixes_view()
 	_apply_responsive_layout()
 	_wire_android_popups()
-	if SoundCatalog.sounds.size() > 0:
+	if _selected_scope == "Mixes":
+		_sync_mixes_visibility()
+		_emit_first_home_ready()
+	elif SoundCatalog.sounds.size() > 0:
 		_refresh_grid()
 
 
@@ -171,14 +194,45 @@ func _on_dev_menu_selected(index: int) -> void:
 			_sync_dev_menu_to_entitlements(false)
 
 
-func _refresh_features_banner() -> void:
-	_features_banner.visible = not LocalPrefs.home_features_banner_dismissed
+func _style_search_bar() -> void:
+	_search_input.placeholder_text = tr("Search sounds…")
+	var style := UiLook.round_flat(Color(0.11, 0.15, 0.21, 0.92), 16, 12)
+	style.border_color = Color(0.37, 0.81, 0.69, 0.32)
+	style.set_border_width_all(1)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	var focus_style := style.duplicate()
+	focus_style.border_color = Color(0.45, 0.88, 0.76, 0.85)
+	focus_style.set_border_width_all(2)
+	_search_input.add_theme_stylebox_override("normal", style)
+	_search_input.add_theme_stylebox_override("focus", focus_style)
+	_search_input.add_theme_color_override("font_color", Color(0.94, 0.97, 1, 1))
+	_search_input.add_theme_color_override("font_placeholder_color", Color(0.56, 0.65, 0.74, 1))
+	_search_input.add_theme_font_size_override("font_size", 16)
+	UiLook.style_ghost(_search_clear)
+	_search_clear.add_theme_font_size_override("font_size", 20)
+	_search_clear.tooltip_text = tr("Clear search")
 
 
-func _on_features_dismiss() -> void:
-	LocalPrefs.home_features_banner_dismissed = true
-	LocalPrefs.save_prefs()
-	_features_banner.visible = false
+func _on_search_changed(text: String) -> void:
+	_search_query = text.strip_edges()
+	_search_clear.visible = not text.is_empty()
+	_search_timer.start()
+
+
+func _on_search_clear() -> void:
+	_search_input.text = ""
+	_search_query = ""
+	_search_clear.visible = false
+	HapticsService.tap()
+	_refresh_grid()
+
+
+func set_bottom_padding(px: float) -> void:
+	if _bottom_spacer != null:
+		_bottom_spacer.custom_minimum_size = Vector2(0, maxf(px, 12.0))
+	if _mixes_bottom_spacer != null:
+		_mixes_bottom_spacer.custom_minimum_size = Vector2(0, maxf(px, 12.0))
 
 
 func _style_top_buttons() -> void:
@@ -193,6 +247,7 @@ func _on_plus_changed(is_plus: bool) -> void:
 	_refresh_grid()
 	_rebuild_play_again()
 	_refresh_reward_offer()
+	_rebuild_mixes_view()
 
 
 func _apply_responsive_layout() -> void:
@@ -254,10 +309,9 @@ func _layout_header(vs: Vector2, margins: Vector4) -> void:
 
 
 func _wire_android_popups() -> void:
-	if not Responsive.use_android_layout():
-		return
 	_bind_popup_clamp(_category_select)
-	_bind_popup_clamp(_dev_menu)
+	if Responsive.use_android_layout():
+		_bind_popup_clamp(_dev_menu)
 
 
 func _bind_popup_clamp(dropdown: OptionButton) -> void:
@@ -281,12 +335,18 @@ func _clamp_android_popup_soon(dropdown: OptionButton) -> void:
 
 
 func _clamp_android_popup(dropdown: OptionButton) -> void:
-	if not Responsive.use_android_layout() or not is_instance_valid(dropdown):
+	if not is_instance_valid(dropdown):
 		return
 	var popup := dropdown.get_popup()
 	var margin := 12.0
 	var view := get_viewport().get_visible_rect()
-	var limit := Rect2(view.position + Vector2(margin, margin), view.size - Vector2(margin, margin) * 2.0)
+	var max_h := minf(560.0, view.size.y - margin * 2.0)
+	var limit := Rect2(view.position + Vector2(margin, margin), Vector2(view.size.x - margin * 2.0, max_h))
+	if not Responsive.use_android_layout():
+		var win_sz := Vector2(DisplayServer.window_get_size())
+		var scale_y := 1.0 if get_tree().root.gui_embed_subwindows else (win_sz.y / maxf(view.size.y, 1.0))
+		popup.max_size = Vector2i(int(round(limit.size.x * (1.0 if get_tree().root.gui_embed_subwindows else win_sz.x / maxf(view.size.x, 1.0)))), int(round(max_h * scale_y)))
+		return
 	if limit.size.x < 1.0 or limit.size.y < 1.0:
 		return
 	var embedded := get_tree().root.gui_embed_subwindows
@@ -327,6 +387,10 @@ func _style_filters(vs: Vector2) -> void:
 	var drop_font := DROPDOWN_FONT_TABLET if is_tablet else DROPDOWN_FONT_PHONE
 	var popup_font := POPUP_FONT_TABLET if is_tablet else POPUP_FONT_PHONE
 	UiLook.style_large_dropdown(_category_select, drop_h, drop_font, popup_font)
+	var search_h := 50.0 if is_tablet else 44.0
+	_search_input.custom_minimum_size = Vector2(0, search_h)
+	_search_input.add_theme_font_size_override("font_size", 18 if is_tablet else 16)
+	_search_clear.custom_minimum_size = Vector2(search_h, search_h)
 	var margins := Responsive.safe_outer_margins(Responsive.content_margins(vs))
 	_fit_scope_pills(_content_width(vs, margins))
 	_rebuild_play_again()
@@ -443,18 +507,45 @@ func _rebuild_filters() -> void:
 		_scope_row.add_child(btn)
 		_scope_chips[id] = btn
 
+	_rebuild_category_options()
+	_style_filters(get_viewport_rect().size)
+
+
+func _rebuild_category_options() -> void:
 	_category_select.clear()
 	_category_ids.clear()
+	var popup := _category_select.get_popup()
 	_category_ids.append("All")
-	_category_select.add_item(tr("All categories"))
+	_category_select.add_item(tr("All sounds"))
+	var pool: Array[Dictionary] = SoundCatalog.get_free_sounds() if _selected_scope == "Free" else SoundCatalog.sounds
+	var available_moods := SoundCatalog.get_moods_for_sounds(pool)
+	if not available_moods.is_empty():
+		popup.add_separator(tr("By Mood"))
+		_category_ids.append("")
+		for mood_name in available_moods:
+			_category_ids.append(SoundCatalog.MOOD_PREFIX + mood_name)
+			_category_select.add_item(tr(mood_name))
+	var allowed_cats: Dictionary = {}
+	if _selected_scope == "Free":
+		for free_sound in pool:
+			allowed_cats[str(free_sound.get("category", ""))] = true
+	var available_cats: Array[String] = []
 	for category in SoundCatalog.categories:
-		_category_ids.append(category)
-		_category_select.add_item(tr(category))
-	if _category_ids.find(_selected_sound_category) < 0:
+		if _selected_scope == "Free" and not allowed_cats.has(category):
+			continue
+		available_cats.append(category)
+	if not available_cats.is_empty():
+		popup.add_separator(tr("By Category"))
+		_category_ids.append("")
+		for category in available_cats:
+			_category_ids.append(category)
+			_category_select.add_item(tr(category))
+	if _selected_sound_category.is_empty() or _category_ids.find(_selected_sound_category) < 0:
 		_selected_sound_category = "All"
+		LocalPrefs.last_sound_category = "All"
+		LocalPrefs.save_prefs()
 	var cat_idx := _category_ids.find(_selected_sound_category)
 	_category_select.select(maxi(cat_idx, 0))
-	_style_filters(get_viewport_rect().size)
 
 
 func _on_scope_chip_pressed(id: String) -> void:
@@ -464,18 +555,221 @@ func _on_scope_chip_pressed(id: String) -> void:
 	_selected_scope = id
 	LocalPrefs.last_scope = _selected_scope
 	LocalPrefs.save_prefs()
+	_rebuild_category_options()
 	for sid in _scope_chips.keys():
 		UiLook.style_chip(_scope_chips[sid] as Button, sid == _selected_scope)
 	var vs := get_viewport_rect().size
 	var margins := Responsive.safe_outer_margins(Responsive.content_margins(vs))
 	_fit_scope_pills(_content_width(vs, margins))
-	_refresh_grid()
+	_sync_mixes_visibility()
+	if _selected_scope != "Mixes":
+		_refresh_grid()
+
+
+func _build_mixes_view() -> void:
+	_mixes_scroll = ScrollContainer.new()
+	_mixes_scroll.name = "MixesScroll"
+	_mixes_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mixes_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_mixes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_mixes_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_mixes_scroll.scroll_deadzone = 24
+	_mixes_scroll.clip_contents = true
+	_mixes_scroll.visible = false
+	_hide_scroll_bar(_mixes_scroll.get_v_scroll_bar())
+	_hide_scroll_bar(_mixes_scroll.get_h_scroll_bar())
+	_mixes_box = VBoxContainer.new()
+	_mixes_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mixes_box.add_theme_constant_override("separation", 12)
+	_mixes_scroll.add_child(_mixes_box)
+	$Margin/VBox.add_child(_mixes_scroll)
+	_mixes_bottom_spacer = Control.new()
+	_mixes_bottom_spacer.custom_minimum_size = Vector2(0, 12)
+	_mixes_bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rebuild_mixes_view()
+
+
+func _sync_mixes_visibility() -> void:
+	var in_mixes := _selected_scope == "Mixes"
+	if _mixes_scroll != null:
+		_mixes_scroll.visible = in_mixes
+	_category_select.visible = not in_mixes
+	var search_row := get_node_or_null("Margin/VBox/SearchRow") as Control
+	if search_row != null:
+		search_row.visible = not in_mixes
+	if _play_again_column != null:
+		_play_again_column.visible = (not in_mixes) and _play_again_box != null and _play_again_box.get_child_count() > 0
+	if in_mixes:
+		_scroll.visible = false
+		_empty_state.visible = false
+		_rebuild_mixes_view()
+	else:
+		_scroll.visible = true
+
+
+func _rebuild_mixes_view() -> void:
+	if _mixes_box == null:
+		return
+	for ch in _mixes_box.get_children():
+		_mixes_box.remove_child(ch)
+		ch.queue_free()
+	var new_btn := Button.new()
+	new_btn.text = tr("+ New Mix")
+	new_btn.custom_minimum_size = Vector2(0, 50)
+	new_btn.focus_mode = Control.FOCUS_NONE
+	UiLook.style_primary_mint(new_btn)
+	new_btn.add_theme_font_size_override("font_size", 17)
+	var nm_st := new_btn.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+	nm_st.content_margin_top = 12
+	nm_st.content_margin_bottom = 12
+	new_btn.add_theme_stylebox_override("normal", nm_st)
+	new_btn.pressed.connect(func() -> void:
+		HapticsService.tap()
+		var nav := get_tree().get_first_node_in_group("main_nav")
+		if nav != null and nav.has_method("show_mixer"):
+			nav.call("show_mixer")
+	)
+	_mixes_box.add_child(new_btn)
+
+	var your_hdr := Label.new()
+	your_hdr.text = tr("Your Mixes")
+	your_hdr.add_theme_font_size_override("font_size", 15)
+	your_hdr.add_theme_color_override("font_color", Color(0.55, 0.92, 0.82, 1))
+	_mixes_box.add_child(your_hdr)
+	if LocalPrefs.saved_mixes.is_empty():
+		var hint_lbl := Label.new()
+		hint_lbl.text = tr("No saved mixes yet.\nBuild a mix and tap Save (StimPad Plus).")
+		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint_lbl.add_theme_font_size_override("font_size", 13)
+		hint_lbl.add_theme_color_override("font_color", Color(0.68, 0.78, 0.84, 0.85))
+		_mixes_box.add_child(hint_lbl)
+	else:
+		for mix in LocalPrefs.saved_mixes:
+			_mixes_box.add_child(_make_mix_card(mix, true))
+
+	var starter_hdr := Label.new()
+	starter_hdr.text = tr("Starter Mixes")
+	starter_hdr.add_theme_font_size_override("font_size", 15)
+	starter_hdr.add_theme_color_override("font_color", Color(0.84, 0.9, 0.95, 0.92))
+	_mixes_box.add_child(starter_hdr)
+	for mix in LocalPrefs.STARTER_MIXES:
+		_mixes_box.add_child(_make_mix_card(mix, false))
+
+	if _mixes_bottom_spacer != null and _mixes_bottom_spacer.get_parent() != null:
+		_mixes_bottom_spacer.get_parent().remove_child(_mixes_bottom_spacer)
+	if _mixes_bottom_spacer != null:
+		_mixes_box.add_child(_mixes_bottom_spacer)
+
+
+func _make_mix_card(mix: Dictionary, is_saved: bool) -> PanelContainer:
+	var mix_id: String = str(mix.get("id", ""))
+	var mix_name: String = str(mix.get("name", ""))
+	var layers: Array = mix.get("layers", [])
+	var card := PanelContainer.new()
+	var st := UiLook.round_flat(Color(0.11, 0.15, 0.21, 0.94), 18.0, 12.0)
+	st.border_color = Color(0.37, 0.81, 0.69, 0.45 if is_saved else 0.30)
+	st.border_width_left = 4 if is_saved else 1
+	st.border_width_top = 1
+	st.border_width_right = 1
+	st.border_width_bottom = 1
+	card.add_theme_stylebox_override("panel", st)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(row)
+
+	var stack := Control.new()
+	var thumb_count := mini(layers.size(), 4)
+	var stack_w := 42.0 + float(maxi(thumb_count - 1, 0)) * 20.0
+	stack.custom_minimum_size = Vector2(stack_w, 46.0)
+	stack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for i in range(thumb_count):
+		var layer_d: Dictionary = layers[i]
+		var sound: Dictionary = SoundCatalog.get_sound_by_id(str(layer_d.get("sound_id", "")))
+		var art := TextureRect.new()
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.position = Vector2(float(i) * 20.0, 2.0)
+		art.size = Vector2(42.0, 42.0)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.texture = UiLook.load_tex(str(sound.get("art", "")))
+		art.material = _thumb_material()
+		stack.add_child(art)
+	row.add_child(stack)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation", 1)
+	row.add_child(info)
+
+	var t_lbl := Label.new()
+	t_lbl.text = tr(mix_name)
+	t_lbl.clip_text = true
+	t_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t_lbl.add_theme_font_size_override("font_size", 16)
+	t_lbl.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92, 1))
+	info.add_child(t_lbl)
+
+	var c_lbl := Label.new()
+	c_lbl.text = (tr("%d sounds · Saved") % layers.size()) if is_saved else tr("2 free sounds")
+	c_lbl.add_theme_font_size_override("font_size", 12)
+	c_lbl.add_theme_color_override("font_color", Color(0.62, 0.78, 0.82, 1))
+	info.add_child(c_lbl)
+
+	if is_saved:
+		var del := Button.new()
+		del.text = ""
+		del.tooltip_text = tr("Delete")
+		del.focus_mode = Control.FOCUS_NONE
+		del.custom_minimum_size = Vector2(34, 34)
+		del.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var dst := StyleBoxFlat.new()
+		dst.bg_color = Color(0.16, 0.20, 0.27, 0.92)
+		dst.border_color = Color(0.75, 0.82, 0.88, 0.26)
+		dst.set_border_width_all(1)
+		dst.set_corner_radius_all(17)
+		dst.set_content_margin_all(0)
+		del.add_theme_stylebox_override("normal", dst)
+		del.add_theme_stylebox_override("hover", dst)
+		del.add_theme_stylebox_override("pressed", dst)
+		var xtex := UiLook.load_tex("res://assets/ui/icon_close_x.png")
+		if xtex != null:
+			del.icon = xtex
+			del.expand_icon = true
+			del.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			del.add_theme_constant_override("icon_max_width", 14)
+		del.pressed.connect(func() -> void:
+			HapticsService.tap()
+			LocalPrefs.delete_saved_mix(mix_id)
+		)
+		row.add_child(del)
+
+	var play_btn := Button.new()
+	play_btn.custom_minimum_size = Vector2(44, 44)
+	play_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	play_btn.focus_mode = Control.FOCUS_NONE
+	UiLook.style_icon_button(play_btn, PLAY_BADGE, true)
+	play_btn.pressed.connect(func() -> void:
+		HapticsService.play()
+		var nav := get_tree().get_first_node_in_group("main_nav")
+		if nav != null and nav.has_method("play_mix_and_open"):
+			nav.call("play_mix_and_open", layers, mix_name, mix_id if is_saved else "")
+	)
+	row.add_child(play_btn)
+	return card
 
 
 func _on_category_item_selected(index: int) -> void:
 	if index < 0 or index >= _category_ids.size():
 		return
-	_selected_sound_category = _category_ids[index]
+	var selected_id := _category_ids[index]
+	if selected_id.is_empty():
+		var current_idx := _category_ids.find(_selected_sound_category)
+		_category_select.select(maxi(current_idx, 0))
+		return
+	_selected_sound_category = selected_id
 	LocalPrefs.last_sound_category = _selected_sound_category
 	LocalPrefs.save_prefs()
 	HapticsService.tap()
@@ -490,6 +784,10 @@ func _refresh_grid() -> void:
 	## Let queue_free settle before adding a big batch (avoids one-frame spike).
 	await get_tree().process_frame
 	if gen != _grid_gen or not is_inside_tree():
+		return
+	if _selected_scope == "Mixes":
+		_sync_mixes_visibility()
+		_emit_first_home_ready()
 		return
 	var sounds := _filtered_sounds()
 	var vs := get_viewport_rect().size
@@ -546,6 +844,8 @@ func _emit_first_home_ready() -> void:
 
 
 func _empty_message() -> String:
+	if not _search_query.is_empty():
+		return tr('No sounds match "%s".') % _search_query
 	match _selected_scope:
 		"Favorites":
 			return tr("No favorites yet.\nTap the heart on a sound to save it here.")
@@ -568,13 +868,33 @@ func _filtered_sounds() -> Array[Dictionary]:
 			sounds = SoundCatalog.get_sounds_by_ids(LocalPrefs.recent_sound_ids)
 		_:
 			sounds = SoundCatalog.get_all_sounds()
-	if _selected_sound_category == "All":
+	if _selected_sound_category != "All":
+		var by_filter: Array[Dictionary] = []
+		if SoundCatalog.is_mood_filter(_selected_sound_category):
+			var mood_name := SoundCatalog.mood_name_from_filter(_selected_sound_category)
+			for sound in sounds:
+				if SoundCatalog.sound_matches_mood(sound, mood_name):
+					by_filter.append(sound)
+		else:
+			for sound in sounds:
+				if str(sound.get("category", "")) == _selected_sound_category:
+					by_filter.append(sound)
+		sounds = by_filter
+	if _search_query.is_empty():
 		return sounds
-	var filtered: Array[Dictionary] = []
+	var q := _search_query.to_lower()
+	var matched: Array[Dictionary] = []
 	for sound in sounds:
-		if str(sound.get("category", "")) == _selected_sound_category:
-			filtered.append(sound)
-	return filtered
+		var raw_name := str(sound.get("name", ""))
+		var raw_cat := str(sound.get("category", ""))
+		if (
+			raw_name.to_lower().find(q) >= 0
+			or tr(raw_name).to_lower().find(q) >= 0
+			or raw_cat.to_lower().find(q) >= 0
+			or tr(raw_cat).to_lower().find(q) >= 0
+		):
+			matched.append(sound)
+	return matched
 
 
 func _build_library_banner() -> void:
@@ -589,7 +909,6 @@ func _build_library_banner() -> void:
 	_build_reward_chip()
 	_refresh_library_banner()
 	_refresh_reward_offer()
-	set_process(true)
 
 
 func _build_reward_chip() -> void:
@@ -601,7 +920,7 @@ func _build_reward_chip() -> void:
 	_reward_offer.clip_text = true
 	_reward_offer.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_reward_offer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_reward_offer.custom_minimum_size = Vector2(0, 22)
+	_reward_offer.custom_minimum_size = Vector2(0, 36)
 	_style_reward_chip(_reward_offer)
 	_reward_offer.pressed.connect(_on_reward_offer_pressed)
 	_corner_spacer.add_child(_reward_offer)
@@ -614,14 +933,14 @@ func _style_reward_chip(btn: Button) -> void:
 	style.bg_color = Color(0.12, 0.16, 0.22, 0.94)
 	style.border_color = Color(0.45, 0.86, 0.74, 0.75)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(11)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 1
-	style.content_margin_bottom = 1
+	style.set_corner_radius_all(18)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		btn.add_theme_stylebox_override(state, style)
-	btn.add_theme_font_size_override("font_size", 12)
+	btn.add_theme_font_size_override("font_size", 13)
 	btn.add_theme_color_override("font_color", Color(0.93, 0.98, 0.96, 1))
 	btn.add_theme_color_override("font_hover_color", Color(0.93, 0.98, 0.96, 1))
 	btn.add_theme_color_override("font_pressed_color", Color(0.93, 0.98, 0.96, 1))
@@ -632,14 +951,16 @@ func _place_reward_chip(icon_s: float) -> void:
 	if _reward_offer == null:
 		return
 	var gap := 6.0
+	var half_h := 20.0 if Responsive.is_tablet(get_viewport_rect().size) else 18.0
+	_reward_offer.custom_minimum_size = Vector2(0, half_h * 2.0)
 	_reward_offer.anchor_left = 0.0
 	_reward_offer.anchor_right = 1.0
 	_reward_offer.anchor_top = 0.5
 	_reward_offer.anchor_bottom = 0.5
 	_reward_offer.offset_left = icon_s + gap
 	_reward_offer.offset_right = -(icon_s + gap)
-	_reward_offer.offset_top = -12.0
-	_reward_offer.offset_bottom = 12.0
+	_reward_offer.offset_top = -half_h
+	_reward_offer.offset_bottom = half_h
 	_reward_offer.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_fit_reward_chip_text()
 
@@ -655,13 +976,16 @@ func _fit_reward_chip_text() -> void:
 	if font == null:
 		return
 	var text_w := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var inner := _reward_offer.size.x - 20.0
+	var inner := _reward_offer.size.x - 24.0
 	if inner > 8.0 and text_w > inner:
 		_reward_offer.text = short
 
 
-func _process(_delta: float) -> void:
-	if _library_label == null or not _library_label.visible:
+func _on_library_tick() -> void:
+	if _library_label == null:
+		return
+	if not Entitlements.is_library_unlocked():
+		_refresh_library_banner()
 		return
 	var text := tr("Plus unlocked: %s left") % _library_clock()
 	if _library_label.text != text:
@@ -675,6 +999,10 @@ func _refresh_library_banner() -> void:
 	_library_label.visible = on
 	if on:
 		_library_label.text = tr("Plus unlocked: %s left") % _library_clock()
+		if _library_timer != null and _library_timer.is_stopped():
+			_library_timer.start()
+	elif _library_timer != null and not _library_timer.is_stopped():
+		_library_timer.stop()
 
 
 func _library_clock() -> String:
@@ -770,16 +1098,20 @@ func _rebuild_play_again() -> void:
 	var used := {}
 	var recents: Array[String] = LocalPrefs.recent_sound_ids
 	var session_id := str(LocalPrefs.last_session.get("sound_id", ""))
+	var last_added := false
 	if not session_id.is_empty():
 		var session_sound := SoundCatalog.get_sound_by_id(session_id)
-		if not session_sound.is_empty():
+		if _play_again_ok(session_sound):
 			entries.append({"sound": session_sound, "slot": "last"})
 			used[session_id] = true
-	elif not recents.is_empty():
-		var last := SoundCatalog.get_sound_by_id(recents[0])
-		if _play_again_ok(last):
-			entries.append({"sound": last, "slot": "last"})
-			used[recents[0]] = true
+			last_added = true
+	if not last_added and not recents.is_empty():
+		for recent_id in recents:
+			var last := SoundCatalog.get_sound_by_id(recent_id)
+			if _play_again_ok(last):
+				entries.append({"sound": last, "slot": "last"})
+				used[recent_id] = true
+				break
 	if LocalPrefs.favorites.is_empty():
 		var recent_added := 0
 		for recent_id in recents:
@@ -813,7 +1145,7 @@ func _rebuild_play_again() -> void:
 	if entries.is_empty():
 		_play_again_column.visible = false
 		return
-	_play_again_column.visible = true
+	_play_again_column.visible = _selected_scope != "Mixes"
 	_play_again_caption.text = tr("Play again")
 	var vs := get_viewport_rect().size
 	var is_tablet := Responsive.is_tablet(vs)

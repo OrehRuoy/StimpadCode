@@ -7,6 +7,12 @@ extends Control
 @onready var _more_apps_btn: Button = $Margin/VBox/Scroll/Content/MoreAppsBtn
 @onready var _ad_privacy_btn: Button = $Margin/VBox/Scroll/Content/AdPrivacyBtn
 @onready var _head_floss_btn: CheckButton = $Margin/VBox/Scroll/Content/HeadFlossBtn
+@onready var _head_floss_options: Control = $Margin/VBox/Scroll/Content/HeadFlossOptions
+@onready var _head_floss_speed_label: Label = $Margin/VBox/Scroll/Content/HeadFlossOptions/VBox/HeadFlossSpeedLabel
+@onready var _head_floss_speed_slider: HSlider = $Margin/VBox/Scroll/Content/HeadFlossOptions/VBox/HeadFlossSpeedSlider
+@onready var _head_floss_depth_label: Label = $Margin/VBox/Scroll/Content/HeadFlossOptions/VBox/HeadFlossDepthLabel
+@onready var _head_floss_depth_slider: HSlider = $Margin/VBox/Scroll/Content/HeadFlossOptions/VBox/HeadFlossDepthSlider
+@onready var _keep_awake_btn: CheckButton = $Margin/VBox/Scroll/Content/KeepAwakeBtn
 @onready var _haptics_btn: CheckButton = $Margin/VBox/Scroll/Content/HapticsBtn
 @onready var _pitch_speed_btn: CheckButton = $Margin/VBox/Scroll/Content/PitchSpeedBtn
 @onready var _tap_ripples_btn: CheckButton = $Margin/VBox/Scroll/Content/TapRipplesBtn
@@ -38,6 +44,10 @@ func _ready() -> void:
 	_more_apps_btn.pressed.connect(_on_more_apps)
 	_ad_privacy_btn.pressed.connect(_on_ad_privacy)
 	_head_floss_btn.toggled.connect(_on_head_floss_toggled)
+	_head_floss_speed_slider.value_changed.connect(_on_head_floss_speed_changed)
+	_head_floss_depth_slider.value_changed.connect(_on_head_floss_depth_changed)
+	_keep_awake_btn.toggled.connect(_on_keep_awake_toggled)
+	HeadFlossService.head_floss_changed.connect(_on_head_floss_service_changed)
 	_haptics_btn.toggled.connect(_on_haptics_toggled)
 	_pitch_speed_btn.toggled.connect(_on_pitch_speed_toggled)
 	_tap_ripples_btn.toggled.connect(_on_tap_ripples_toggled)
@@ -75,6 +85,7 @@ func _style_controls() -> void:
 	UiLook.style_settings_row(_more_apps_btn)
 	UiLook.style_settings_row(_ad_privacy_btn)
 	UiLook.style_settings_row(_head_floss_btn)
+	UiLook.style_settings_row(_keep_awake_btn)
 	UiLook.style_settings_row(_haptics_btn)
 	UiLook.style_settings_row(_pitch_speed_btn)
 	UiLook.style_settings_row(_tap_ripples_btn)
@@ -88,8 +99,10 @@ func _style_controls() -> void:
 		vbar.modulate.a = 0.0
 		vbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiLook.style_hslider(_volume_slider)
+	UiLook.style_hslider(_head_floss_speed_slider)
+	UiLook.style_hslider(_head_floss_depth_slider)
 	## Prefer release-to-toggle so a short drag doesn't cancel the flip.
-	for toggle in [_head_floss_btn, _haptics_btn, _pitch_speed_btn, _tap_ripples_btn, _repeat_btn]:
+	for toggle in [_head_floss_btn, _keep_awake_btn, _haptics_btn, _pitch_speed_btn, _tap_ripples_btn, _repeat_btn]:
 		toggle.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 		toggle.mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -109,13 +122,53 @@ func _refresh_plus_status() -> void:
 
 
 func _refresh_toggles() -> void:
-	_head_floss_btn.set_pressed_no_signal(HeadFlossService.is_enabled())
+	var floss_on := HeadFlossService.is_enabled()
+	_head_floss_btn.set_pressed_no_signal(floss_on)
+	_head_floss_options.visible = floss_on
+	_head_floss_speed_slider.set_value_no_signal(HeadFlossService.pan_speed)
+	_head_floss_depth_slider.set_value_no_signal(HeadFlossService.pan_depth)
+	_update_head_floss_labels(HeadFlossService.pan_speed, HeadFlossService.pan_depth)
+	_keep_awake_btn.set_pressed_no_signal(LocalPrefs.keep_screen_awake)
 	_haptics_btn.set_pressed_no_signal(LocalPrefs.haptics_enabled)
 	_pitch_speed_btn.set_pressed_no_signal(LocalPrefs.show_pitch_speed)
 	_tap_ripples_btn.set_pressed_no_signal(LocalPrefs.tap_ripples_enabled)
 	_repeat_btn.set_pressed_no_signal(LocalPrefs.repeat_oneshots)
 	_volume_slider.set_value_no_signal(LocalPrefs.sfx_volume)
 	_update_volume_label(LocalPrefs.sfx_volume)
+
+
+func _update_head_floss_labels(speed: float, depth: float) -> void:
+	var label_key := "Brisk"
+	if speed < 0.25:
+		label_key = "Slow"
+	elif speed < 0.5:
+		label_key = "Calm"
+	elif speed < 0.75:
+		label_key = "Medium"
+	_head_floss_speed_label.text = tr("Pan Speed  ·  %s") % tr(label_key)
+	_head_floss_depth_label.text = tr("Pan Width  ·  %.0f%%") % (clampf(depth, 0.2, 1.0) * 100.0)
+
+
+func _on_head_floss_service_changed(enabled: bool) -> void:
+	_head_floss_btn.set_pressed_no_signal(enabled)
+	_head_floss_options.visible = enabled
+
+
+func _on_head_floss_speed_changed(value: float) -> void:
+	HeadFlossService.set_pan_speed(value)
+	_update_head_floss_labels(value, HeadFlossService.pan_depth)
+
+
+func _on_head_floss_depth_changed(value: float) -> void:
+	HeadFlossService.set_pan_depth(value)
+	_update_head_floss_labels(HeadFlossService.pan_speed, value)
+
+
+func _on_keep_awake_toggled(pressed: bool) -> void:
+	LocalPrefs.keep_screen_awake = pressed
+	LocalPrefs.save_prefs()
+	AudioController.sync_keep_screen_awake()
+	HapticsService.tap()
 
 
 func _update_volume_label(v: float) -> void:
@@ -138,6 +191,7 @@ func _on_repeat_toggled(pressed: bool) -> void:
 
 func _on_head_floss_toggled(pressed: bool) -> void:
 	HeadFlossService.set_enabled(pressed)
+	_head_floss_options.visible = pressed
 	if pressed:
 		FeatureTipService.notify_feature_used("head_floss")
 
@@ -220,7 +274,7 @@ func _on_back() -> void:
 
 
 func _build_reminder_rows() -> void:
-	if not Platform.is_ios() and not OS.has_feature("editor"):
+	if not Platform.is_ios() and not Platform.is_android() and not OS.has_feature("editor"):
 		return
 	var content := _restore_btn.get_parent()
 	_reminder_btn = CheckButton.new()

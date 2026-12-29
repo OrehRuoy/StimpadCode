@@ -1,8 +1,9 @@
-[gd_scene load_steps=8 format=3 uid="uid://stimpad_main"]
+[gd_scene load_steps=9 format=3 uid="uid://stimpad_main"]
 
 [ext_resource type="Script" path="res://scripts/ui/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/home_screen.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/player_screen.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mixer_screen.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_screen.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/ui/paywall_screen.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/ui/feedback_screen.tscn" id="6"]
@@ -37,6 +38,15 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="PlayerScreen" parent="Screens" instance=ExtResource("3")]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MixerScreen" parent="Screens" instance=ExtResource("8")]
 visible = false
 layout_mode = 1
 anchors_preset = 15

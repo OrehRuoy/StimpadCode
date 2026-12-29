@@ -13,8 +13,13 @@ const DRAG_CANCEL_PX := 28.0
 const SCROLL_DAMP := 0.55
 const _ROUNDED_THUMB := preload("res://assets/ui/rounded_thumb.gdshader")
 const _FRAME_TEX := preload("res://assets/ui/tile_frame.png")
+const _EQ_BADGE_TEX := "res://assets/ui/eq_2.png"
+const _FAV_BADGE_TEX := "res://assets/ui/icon_favorite_on.png"
 ## Matches the outer corner of tile_frame.png so the enlarged icon stays inside it.
 const FRAME_CLIP_RADIUS := 0.23
+const TAP_DEBOUNCE_MSEC := 150
+
+static var _mat_cache: Dictionary = {}
 
 var _sound: Dictionary = {}
 var _unlocked: bool = true
@@ -22,8 +27,11 @@ var _press_tween: Tween
 var _press_pos: Vector2 = Vector2.ZERO
 var _pressing: bool = false
 var _dragged: bool = false
+var _last_press_msec: int = 0
 var _parent_scroll: ScrollContainer
 var _daily_badge: Control
+var _playing_badge: Control
+var _fav_badge: Control
 var _watch_daily := false
 var _art_stack: Control
 var _frame: TextureRect
@@ -53,6 +61,7 @@ func setup(sound: Dictionary) -> void:
 	call_deferred("_layout_name_row")
 	call_deferred("_load_art")
 	_apply_daily_badge()
+	_refresh_status_badges()
 
 
 func get_sound_id() -> String:
@@ -194,13 +203,110 @@ func _ready() -> void:
 		_name_row.resized.connect(_layout_name_row)
 	_apply_frame_style()
 	_ensure_overlay()
+	AudioController.playback_started.connect(_on_playback_changed)
+	AudioController.playback_stopped.connect(_on_playback_changed)
+	AudioController.playback_finished.connect(_on_playback_changed)
+	LocalPrefs.favorite_changed.connect(_on_favorite_changed)
 	call_deferred("_cache_parent_scroll")
+
+
+func _on_playback_changed(_sound_id: String = "") -> void:
+	_refresh_status_badges()
+
+
+func _on_favorite_changed(sound_id: String, _is_fav: bool) -> void:
+	if sound_id == get_sound_id():
+		_refresh_status_badges()
+
+
+func _refresh_status_badges() -> void:
+	if _art_stack == null or not is_instance_valid(_art_stack):
+		return
+	var sid := get_sound_id()
+	var is_playing_here := (
+		not sid.is_empty()
+		and AudioController.is_playing()
+		and AudioController.get_current_sound_id() == sid
+	)
+	var is_fav := not sid.is_empty() and LocalPrefs.is_favorite(sid)
+	_apply_playing_frame(is_playing_here)
+	if _playing_badge != null and is_instance_valid(_playing_badge):
+		_playing_badge.visible = is_playing_here
+	elif is_playing_here:
+		_playing_badge = _make_corner_badge("PlayingBadge", _EQ_BADGE_TEX, Vector2(6, 6), false)
+		_art_stack.add_child(_playing_badge)
+		_layout_status_badges()
+	if _fav_badge != null and is_instance_valid(_fav_badge):
+		_fav_badge.visible = is_fav
+	elif is_fav:
+		_fav_badge = _make_corner_badge("FavBadge", _FAV_BADGE_TEX, Vector2.ZERO, true)
+		_art_stack.add_child(_fav_badge)
+		_layout_status_badges()
+	_layout_status_badges()
+
+
+func _make_corner_badge(node_name: String, icon_path: String, pos: Vector2, circular: bool) -> Control:
+	var badge := PanelContainer.new()
+	badge.name = node_name
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.1, 0.12, 0.86)
+	var rad := 12 if circular else 8
+	style.corner_radius_top_left = rad
+	style.corner_radius_top_right = rad
+	style.corner_radius_bottom_right = rad
+	style.corner_radius_bottom_left = rad
+	style.set_content_margin_all(4)
+	if not circular:
+		style.border_color = Color(0.37, 0.81, 0.69, 0.85)
+		style.set_border_width_all(1)
+	badge.add_theme_stylebox_override("panel", style)
+	var icon := TextureRect.new()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(16, 16)
+	if ResourceLoader.exists(icon_path):
+		icon.texture = load(icon_path)
+	badge.add_child(icon)
+	badge.position = pos
+	badge.size = Vector2(24, 24)
+	return badge
+
+
+func _layout_status_badges() -> void:
+	if _art == null:
+		return
+	var w := _art.size.x
+	if w < 8.0:
+		return
+	if _playing_badge != null and is_instance_valid(_playing_badge):
+		_playing_badge.position = Vector2(6.0, 6.0)
+		_playing_badge.size = Vector2(24.0, 24.0)
+	if _fav_badge != null and is_instance_valid(_fav_badge):
+		_fav_badge.position = Vector2(maxf(4.0, w - 30.0), 6.0)
+		_fav_badge.size = Vector2(24.0, 24.0)
+
+
+func _apply_playing_frame(playing: bool) -> void:
+	if _frame != null and is_instance_valid(_frame):
+		_frame.modulate = Color(1.12, 1.38, 1.28, 1.0) if playing else Color.WHITE
+	if _art_frame != null:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0, 0, 0, 0)
+		style.corner_radius_top_left = 22
+		style.corner_radius_top_right = 22
+		style.corner_radius_bottom_right = 22
+		style.corner_radius_bottom_left = 22
+		style.set_content_margin_all(0)
+		_art_frame.add_theme_stylebox_override("panel", style)
 
 
 func _on_resized() -> void:
 	_apply_responsive_sizes()
 	_layout_name_row()
 	_layout_daily_badge()
+	_layout_status_badges()
 
 
 func _cache_parent_scroll() -> void:
@@ -214,12 +320,16 @@ func _cache_parent_scroll() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
 			_begin_press(st.position)
+			accept_event()
 		else:
 			_end_press()
+			accept_event()
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
 		if not _pressing:
@@ -236,8 +346,10 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
 			_begin_press(mb.position)
+			accept_event()
 		else:
 			_end_press()
+			accept_event()
 	elif event is InputEventMouseMotion and _pressing:
 		var mm := event as InputEventMouseMotion
 		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -264,6 +376,10 @@ func _end_press() -> void:
 	_pressing = false
 	_play_press_squash(false)
 	if not _dragged:
+		var now_msec := Time.get_ticks_msec()
+		if now_msec - _last_press_msec < TAP_DEBOUNCE_MSEC:
+			return
+		_last_press_msec = now_msec
 		_emit_tap_feedback()
 		pressed.emit()
 
@@ -425,9 +541,14 @@ func _apply_icon_frame() -> void:
 	_ensure_overlay()
 	var tint := _icon_tint()
 	_art.modulate = tint
-	var mat := ShaderMaterial.new()
-	mat.shader = _ROUNDED_THUMB
-	mat.set_shader_parameter("radius", FRAME_CLIP_RADIUS)
-	mat.set_shader_parameter("zoom", SoundCatalog.icon_scale(_sound))
-	mat.set_shader_parameter("icon_tint", tint)
+	var zoom := SoundCatalog.icon_scale(_sound)
+	var key := "%.2f_%d" % [zoom, 1 if _unlocked else 0]
+	var mat: ShaderMaterial = _mat_cache.get(key)
+	if mat == null:
+		mat = ShaderMaterial.new()
+		mat.shader = _ROUNDED_THUMB
+		mat.set_shader_parameter("radius", FRAME_CLIP_RADIUS)
+		mat.set_shader_parameter("zoom", zoom)
+		mat.set_shader_parameter("icon_tint", tint)
+		_mat_cache[key] = mat
 	_art.material = mat

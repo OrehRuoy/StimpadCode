@@ -352,21 +352,39 @@ static func style_large_dropdown(
 	dropdown.add_theme_font_size_override("font_size", font_size)
 	var popup := dropdown.get_popup()
 	popup.add_theme_font_size_override("font_size", popup_font_size)
-	popup.add_theme_constant_override("v_separation", 10)
+	popup.add_theme_constant_override("v_separation", 6)
 	popup.add_theme_constant_override("item_start_padding", 18)
 	popup.add_theme_constant_override("item_end_padding", 18)
+	popup.add_theme_color_override("font_separator_color", Color(0.45, 0.86, 0.74, 0.95))
+	popup.add_theme_font_size_override("font_separator_size", 13)
+	var sep_line := StyleBoxLine.new()
+	sep_line.color = Color(0.37, 0.81, 0.69, 0.30)
+	sep_line.thickness = 1
+	popup.add_theme_stylebox_override("labeled_separator_left", sep_line)
+	popup.add_theme_stylebox_override("labeled_separator_right", sep_line)
 	## Extra vertical padding so each menu row is easy to tap.
 	var popup_bg := round_flat(Color(0.12, 0.15, 0.2, 0.98), 14, 10)
 	popup.add_theme_stylebox_override("panel", popup_bg)
-	var hover := round_flat(Color(0.37, 0.81, 0.69, 0.28), 10, 12)
+	var hover := round_flat(Color(0.37, 0.81, 0.69, 0.28), 10, 10)
 	hover.content_margin_left = 18
 	hover.content_margin_right = 18
-	hover.content_margin_top = 16
-	hover.content_margin_bottom = 16
+	hover.content_margin_top = 10
+	hover.content_margin_bottom = 10
 	popup.add_theme_stylebox_override("hover", hover)
 	var sep := StyleBoxEmpty.new()
-	sep.set_content_margin_all(6)
+	sep.set_content_margin_all(4)
 	popup.add_theme_stylebox_override("separator", sep)
+	var sb_track := StyleBoxEmpty.new()
+	var sb_grab := round_flat(Color(0.37, 0.81, 0.69, 0.35), 3.0, 0.0)
+	sb_grab.content_margin_left = 3
+	sb_grab.content_margin_right = 3
+	for sb in popup.find_children("*", "VScrollBar", true, false):
+		var vbar := sb as VScrollBar
+		vbar.custom_minimum_size = Vector2(6, 0)
+		vbar.add_theme_stylebox_override("scroll", sb_track)
+		vbar.add_theme_stylebox_override("grabber", sb_grab)
+		vbar.add_theme_stylebox_override("grabber_highlight", sb_grab)
+		vbar.add_theme_stylebox_override("grabber_pressed", sb_grab)
 
 
 static func style_texture_button(btn: Button, texture_path: String, font_color: Color) -> void:

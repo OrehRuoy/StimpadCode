@@ -30,6 +30,17 @@ var _timer_buttons: Dictionary = {}
 var _preview_mode := false
 var _preview_label: Label
 var _library_label: Label
+var _quick_row: HFlowContainer
+var _layer_btn: Button
+var _head_floss_btn: Button
+var _dim_btn: Button
+var _timer_countdown_label: Label
+var _rate_reset_btn: Button
+var _dim_overlay: ColorRect
+var _dim_title: Label
+var _dim_status: Label
+var _dimmed := false
+var _clock_timer: Timer
 
 
 func _ready() -> void:
@@ -44,6 +55,10 @@ func _ready() -> void:
 	AudioController.playback_started.connect(_on_playback_started)
 	AudioController.playback_stopped.connect(_on_playback_stopped)
 	AudioController.playback_finished.connect(_on_playback_stopped)
+	AudioController.session_duration_changed.connect(func(_s: int) -> void: _sync_clock_timer())
+	HeadFlossService.head_floss_changed.connect(func(_on: bool) -> void: _refresh_head_floss_btn())
+	Entitlements.temp_unlocks_changed.connect(_sync_clock_timer)
+	visibility_changed.connect(_on_visibility_changed)
 	resized.connect(_apply_responsive_layout)
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_fx_layer.visible = false
@@ -52,23 +67,76 @@ func _ready() -> void:
 	_play_ripple_timer.one_shot = false
 	_play_ripple_timer.timeout.connect(_on_play_ripple_tick)
 	add_child(_play_ripple_timer)
+	_clock_timer = Timer.new()
+	_clock_timer.wait_time = 0.5
+	_clock_timer.one_shot = false
+	_clock_timer.timeout.connect(_on_clock_tick)
+	add_child(_clock_timer)
+	_build_quick_row()
 	_build_timer_chips()
+	_build_rate_header()
+	_build_dim_overlay()
 	_style_controls()
 	_apply_responsive_layout()
 	_refresh_rate_controls()
 	_refresh_repeat_btn()
+	_refresh_head_floss_btn()
 	_refresh_timer_chips()
 	_set_play_stop_visual(false)
-	set_process(true)
+	_sync_clock_timer()
 
 
-func _process(_delta: float) -> void:
+func _on_visibility_changed() -> void:
+	if not visible and _dimmed:
+		exit_dim_mode()
+	if visible:
+		_refresh_head_floss_btn()
+		_refresh_rate_controls()
+	_sync_clock_timer()
+
+
+func _needs_clock() -> bool:
+	if not visible:
+		return false
+	return _preview_mode or Entitlements.is_library_unlocked() or AudioController.get_stop_seconds_left() >= 0
+
+
+func _sync_clock_timer() -> void:
+	_on_clock_tick()
+	if _clock_timer == null:
+		return
+	if _needs_clock():
+		if _clock_timer.is_stopped():
+			_clock_timer.start()
+	elif not _clock_timer.is_stopped():
+		_clock_timer.stop()
+
+
+func _on_clock_tick() -> void:
 	if _preview_mode and _preview_label != null:
 		var left := AudioController.get_preview_seconds_left()
 		var text := tr("Preview · %s") % ("%d:%02d" % [int(left / 60), left % 60])
 		if _preview_label.text != text:
 			_preview_label.text = text
 	_refresh_player_library_label()
+	_refresh_timer_countdown()
+
+
+func _refresh_timer_countdown() -> void:
+	if _timer_countdown_label == null:
+		return
+	var left := AudioController.get_stop_seconds_left()
+	var show := left >= 0 and not _preview_mode
+	_timer_countdown_label.visible = show
+	if show:
+		var clock := "%d:%02d" % [int(left / 60), left % 60]
+		var text := tr("%s left") % clock
+		if _timer_countdown_label.text != text:
+			_timer_countdown_label.text = text
+		if _dimmed and _dim_status != null:
+			_dim_status.text = text
+	elif _dimmed and _dim_status != null:
+		_dim_status.text = tr("Playing")
 
 
 func _refresh_player_library_label() -> void:
@@ -108,12 +176,23 @@ func open_preview(sound: Dictionary) -> void:
 	_preview_label.visible = true
 	_favorite_btn.visible = false
 	_repeat_btn.visible = false
+	if _layer_btn != null:
+		_layer_btn.visible = false
+	if _head_floss_btn != null:
+		_head_floss_btn.visible = false
+	if _dim_btn != null:
+		_dim_btn.visible = false
+	if _quick_row != null:
+		_quick_row.visible = false
 	if _timer_row != null:
 		_timer_row.visible = false
+	if _timer_countdown_label != null:
+		_timer_countdown_label.visible = false
 	_rate_panel.visible = false
 	_set_play_stop_visual(true)
 	_apply_art_frame(true)
 	_start_breathe()
+	_sync_clock_timer()
 
 
 func close_preview() -> void:
@@ -124,16 +203,25 @@ func close_preview() -> void:
 	if not was_preview:
 		return
 	_favorite_btn.visible = true
-	_repeat_btn.visible = true
+	if _quick_row != null:
+		_quick_row.visible = true
+	if _layer_btn != null:
+		_layer_btn.visible = true
+	if _head_floss_btn != null:
+		_head_floss_btn.visible = true
+	if _dim_btn != null:
+		_dim_btn.visible = _is_playing
 	if _timer_row != null:
 		_timer_row.visible = true
 	_refresh_timer_chips()
 	_refresh_repeat_btn()
+	_refresh_head_floss_btn()
 	_refresh_rate_controls()
 	_refresh_favorite_icon()
 	_set_play_stop_visual(false)
 	_apply_art_frame(false)
 	_stop_breathe()
+	_sync_clock_timer()
 
 
 func _ensure_preview_label() -> void:
@@ -208,8 +296,17 @@ func _apply_responsive_layout() -> void:
 	_play_stop_btn.custom_minimum_size = Vector2(play_s, play_s)
 	_play_stop_btn.add_theme_constant_override("icon_max_width", int(play_s))
 	_favorite_btn.add_theme_constant_override("icon_max_width", int(btn_h + 4.0))
-	_repeat_btn.custom_minimum_size = Vector2(140 if tablet else 120, 44 if tablet else 40)
-	_repeat_btn.add_theme_font_size_override("font_size", 15 if tablet else 14)
+	_repeat_btn.custom_minimum_size = Vector2(124 if tablet else 108, 42 if tablet else 38)
+	_repeat_btn.add_theme_font_size_override("font_size", 14 if tablet else 13)
+	if _layer_btn != null:
+		_layer_btn.custom_minimum_size = Vector2(106 if tablet else 92, 42 if tablet else 38)
+		_layer_btn.add_theme_font_size_override("font_size", 14 if tablet else 13)
+	if _head_floss_btn != null:
+		_head_floss_btn.custom_minimum_size = Vector2(138 if tablet else 120, 42 if tablet else 38)
+		_head_floss_btn.add_theme_font_size_override("font_size", 14 if tablet else 13)
+	if _dim_btn != null:
+		_dim_btn.custom_minimum_size = Vector2(118 if tablet else 100, 42 if tablet else 38)
+		_dim_btn.add_theme_font_size_override("font_size", 14 if tablet else 13)
 	for seconds in _timer_buttons:
 		var chip: Button = _timer_buttons[seconds]
 		chip.add_theme_font_size_override("font_size", 14 if tablet else 13)
@@ -228,7 +325,9 @@ func open_sound(sound: Dictionary) -> void:
 	_refresh_favorite_icon()
 	_refresh_rate_controls()
 	_refresh_repeat_btn()
+	_refresh_head_floss_btn()
 	_refresh_timer_chips()
+	_sync_clock_timer()
 	_art.rotation_degrees = 0
 	_art.scale = Vector2.ONE
 	_art.position = Vector2.ZERO
@@ -273,6 +372,8 @@ func _refresh_rate_controls() -> void:
 
 func _update_rate_label(rate: float) -> void:
 	_rate_label.text = tr("Pitch & Speed  ·  %.0f%%") % (rate * 100.0)
+	if _rate_reset_btn != null:
+		_rate_reset_btn.visible = absf(rate - 1.0) > 0.005
 
 
 func _on_rate_changed(value: float) -> void:
@@ -281,7 +382,106 @@ func _on_rate_changed(value: float) -> void:
 	_update_rate_label(value)
 
 
+func _build_rate_header() -> void:
+	var header := HBoxContainer.new()
+	header.name = "RateHeader"
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_theme_constant_override("separation", 10)
+	_rate_panel.add_child(header)
+	_rate_panel.move_child(header, 0)
+	_rate_label.reparent(header)
+	_rate_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_rate_label.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_on_rate_reset()
+	)
+	_rate_reset_btn = Button.new()
+	_rate_reset_btn.name = "RateResetBtn"
+	_rate_reset_btn.text = tr("Reset")
+	_rate_reset_btn.focus_mode = Control.FOCUS_NONE
+	_rate_reset_btn.custom_minimum_size = Vector2(0, 30)
+	_rate_reset_btn.add_theme_font_size_override("font_size", 12)
+	UiLook.style_ghost(_rate_reset_btn)
+	_rate_reset_btn.pressed.connect(_on_rate_reset)
+	header.add_child(_rate_reset_btn)
+
+
+func _on_rate_reset() -> void:
+	if absf(AudioController.get_playback_rate() - 1.0) <= 0.005:
+		return
+	HapticsService.tap()
+	AudioController.set_playback_rate(1.0)
+	LocalPrefs.save_prefs()
+	_rate_slider.set_value_no_signal(1.0)
+	_update_rate_label(1.0)
+
+
+func _build_quick_row() -> void:
+	var controls := $Margin/VBox/ControlsPanel/Controls as VBoxContainer
+	_quick_row = HFlowContainer.new()
+	_quick_row.name = "QuickRow"
+	_quick_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_quick_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick_row.add_theme_constant_override("h_separation", 8)
+	_quick_row.add_theme_constant_override("v_separation", 6)
+	controls.add_child(_quick_row)
+	controls.move_child(_quick_row, _repeat_btn.get_index())
+	_layer_btn = Button.new()
+	_layer_btn.name = "LayerQuickBtn"
+	_layer_btn.text = tr("+ Layer")
+	_layer_btn.focus_mode = Control.FOCUS_NONE
+	_layer_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UiLook.style_chip(_layer_btn, true)
+	_layer_btn.pressed.connect(_on_layer_pressed)
+	_quick_row.add_child(_layer_btn)
+	_repeat_btn.reparent(_quick_row)
+	_head_floss_btn = Button.new()
+	_head_floss_btn.name = "HeadFlossQuickBtn"
+	_head_floss_btn.focus_mode = Control.FOCUS_NONE
+	_head_floss_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_head_floss_btn.pressed.connect(_on_head_floss_quick_toggle)
+	_quick_row.add_child(_head_floss_btn)
+	_dim_btn = Button.new()
+	_dim_btn.name = "DimScreenBtn"
+	_dim_btn.text = tr("Dim Screen")
+	_dim_btn.focus_mode = Control.FOCUS_NONE
+	_dim_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_dim_btn.visible = false
+	UiLook.style_chip(_dim_btn, false)
+	_dim_btn.pressed.connect(_enter_dim_mode)
+	_quick_row.add_child(_dim_btn)
+
+
+func _refresh_head_floss_btn() -> void:
+	if _head_floss_btn == null:
+		return
+	var on := HeadFlossService.is_enabled()
+	_head_floss_btn.text = tr("Head Floss  On") if on else tr("Head Floss  Off")
+	UiLook.style_chip(_head_floss_btn, on)
+
+
+func _on_layer_pressed() -> void:
+	if _preview_mode or _sound.is_empty():
+		return
+	HapticsService.tap()
+	var nav := get_tree().get_first_node_in_group("main_nav")
+	if nav != null and nav.has_method("open_mixer_from_sound"):
+		nav.call("open_mixer_from_sound", _sound)
+
+
+func _on_head_floss_quick_toggle() -> void:
+	var next := not HeadFlossService.is_enabled()
+	HeadFlossService.set_enabled(next)
+	if next:
+		FeatureTipService.notify_feature_used("head_floss")
+	HapticsService.tap()
+	_spawn_ripple_on_control(_head_floss_btn)
+	_refresh_head_floss_btn()
+
+
 func _refresh_repeat_btn() -> void:
+	var is_loop := str(_sound.get("mode", "oneshot")) == "loop"
+	_repeat_btn.visible = not _preview_mode and not is_loop
 	var on := LocalPrefs.repeat_oneshots
 	_repeat_btn.text = tr("Repeat  On") if on else tr("Repeat  Off")
 	UiLook.style_chip(_repeat_btn, on)
@@ -290,6 +490,83 @@ func _refresh_repeat_btn() -> void:
 		if on
 		else tr("Turn on to replay short sounds automatically")
 	)
+
+
+func _build_dim_overlay() -> void:
+	_dim_overlay = ColorRect.new()
+	_dim_overlay.name = "DimOverlay"
+	_dim_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dim_overlay.color = Color(0.0, 0.0, 0.0, 0.96)
+	_dim_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim_overlay.z_index = 90
+	_dim_overlay.visible = false
+	_dim_overlay.gui_input.connect(_on_dim_overlay_input)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim_overlay.add_child(center)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 12)
+	center.add_child(col)
+	_dim_title = Label.new()
+	_dim_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dim_title.add_theme_font_size_override("font_size", 22)
+	_dim_title.add_theme_color_override("font_color", Color(0.75, 0.88, 0.84, 0.34))
+	col.add_child(_dim_title)
+	_dim_status = Label.new()
+	_dim_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dim_status.add_theme_font_size_override("font_size", 18)
+	_dim_status.add_theme_color_override("font_color", Color(0.45, 0.86, 0.74, 0.42))
+	col.add_child(_dim_status)
+	var wake := Label.new()
+	wake.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wake.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wake.text = tr("Tap anywhere to wake")
+	wake.add_theme_font_size_override("font_size", 14)
+	wake.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9, 0.28))
+	col.add_child(wake)
+	add_child(_dim_overlay)
+
+
+func _enter_dim_mode() -> void:
+	if _dim_overlay == null or _preview_mode or not _is_playing:
+		return
+	HapticsService.tap()
+	_dimmed = true
+	_dim_title.text = _title.text
+	var left := AudioController.get_stop_seconds_left()
+	_dim_status.text = tr("%s left") % ("%d:%02d" % [int(left / 60), left % 60]) if left >= 0 else tr("Playing")
+	_dim_overlay.visible = true
+	_dim_overlay.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(_dim_overlay, "modulate:a", 1.0, 0.25)
+
+
+func exit_dim_mode() -> void:
+	if not _dimmed:
+		return
+	_dimmed = false
+	if _dim_overlay != null:
+		_dim_overlay.visible = false
+
+
+func is_dimmed() -> bool:
+	return _dimmed
+
+
+func _on_dim_overlay_input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		exit_dim_mode()
+		_dim_overlay.accept_event()
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		exit_dim_mode()
+		_dim_overlay.accept_event()
 
 
 func _build_timer_chips() -> void:
@@ -317,7 +594,15 @@ func _build_timer_chips() -> void:
 		_timer_buttons[seconds] = btn
 	var controls := $Margin/VBox/ControlsPanel/Controls as VBoxContainer
 	controls.add_child(_timer_row)
-	controls.move_child(_timer_row, _repeat_btn.get_index() + 1)
+	controls.move_child(_timer_row, _quick_row.get_index() + 1)
+	_timer_countdown_label = Label.new()
+	_timer_countdown_label.name = "TimerCountdown"
+	_timer_countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_timer_countdown_label.add_theme_font_size_override("font_size", 14)
+	_timer_countdown_label.add_theme_color_override("font_color", Color(0.55, 0.92, 0.82, 1))
+	_timer_countdown_label.visible = false
+	controls.add_child(_timer_countdown_label)
+	controls.move_child(_timer_countdown_label, _timer_row.get_index() + 1)
 
 
 func _refresh_timer_chips() -> void:
@@ -423,6 +708,7 @@ func _on_playback_started(sound_id: String) -> void:
 	_start_breathe()
 	if LocalPrefs.tap_ripples_enabled and _play_ripple_timer:
 		_play_ripple_timer.start()
+	_sync_clock_timer()
 
 
 func _on_playback_stopped(_sound_id: String = "") -> void:
@@ -433,8 +719,10 @@ func _on_playback_stopped(_sound_id: String = "") -> void:
 	_set_play_stop_visual(false)
 	_apply_art_frame(false)
 	_stop_breathe()
+	exit_dim_mode()
 	if _play_ripple_timer:
 		_play_ripple_timer.stop()
+	_sync_clock_timer()
 
 
 func _on_back() -> void:
@@ -466,6 +754,8 @@ func _refresh_favorite_icon() -> void:
 
 func _set_play_stop_visual(playing: bool) -> void:
 	_is_playing = playing
+	if _dim_btn != null:
+		_dim_btn.visible = playing and not _preview_mode
 	var path := ICON_STOP if playing else ICON_PLAY
 	if ResourceLoader.exists(path):
 		_play_stop_btn.icon = load(path)

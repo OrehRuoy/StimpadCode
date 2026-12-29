@@ -3,14 +3,19 @@ extends Control
 @onready var _buy_btn: Button = $Margin/VBox/BuyWrap/BuyBtn
 @onready var _buy_wrap: Control = $Margin/VBox/BuyWrap
 @onready var _buy_bg: TextureRect = $Margin/VBox/BuyWrap/BuyBg
+@onready var _buy_label: Label = $Margin/VBox/BuyWrap/BuyContent/BuyLabel
+@onready var _buy_icon: TextureRect = $Margin/VBox/BuyWrap/BuyContent/BuyIcon
 @onready var _price_label: Label = $Margin/VBox/PriceLabel
 @onready var _watch_wrap: Control = $Margin/VBox/WatchWrap
 @onready var _watch_bg: TextureRect = $Margin/VBox/WatchWrap/WatchBg
+@onready var _watch_label: Label = $Margin/VBox/WatchWrap/WatchContent/WatchLabel
+@onready var _watch_icon: TextureRect = $Margin/VBox/WatchWrap/WatchContent/WatchIcon
 @onready var _watch_btn: Button = $Margin/VBox/WatchWrap/WatchAdBtn
 @onready var _watch_meta: HBoxContainer = $Margin/VBox/WatchMeta
 @onready var _watch_hint: Label = $Margin/VBox/WatchMeta/WatchHint
 @onready var _restore_wrap: Control = $Margin/VBox/RestoreWrap
 @onready var _restore_bg: TextureRect = $Margin/VBox/RestoreWrap/RestoreBg
+@onready var _restore_label: Label = $Margin/VBox/RestoreWrap/RestoreLabel
 @onready var _restore_btn: Button = $Margin/VBox/RestoreWrap/RestoreBtn
 @onready var _back_btn: Button = $TopBar/BackBtn
 @onready var _status: Label = $Margin/VBox/StatusLabel
@@ -85,10 +90,23 @@ func open_for_sound(sound: Dictionary = {}, reason: String = "", start_rewarded:
 
 func _style_controls() -> void:
 	UiLook.style_back(_back_btn)
+	_apply_cta_bold_font()
 	_style_buy_cta()
 	_style_watch_cta()
 	_style_restore_cta()
 	_style_hero()
+
+
+func _apply_cta_bold_font() -> void:
+	var base := load("res://assets/fonts/Nunito.ttf") as FontFile
+	if base == null:
+		return
+	var bold := FontVariation.new()
+	bold.base_font = base
+	bold.variation_embolden = 0.65
+	for lbl in [_buy_label, _watch_label, _restore_label]:
+		if lbl != null:
+			lbl.add_theme_font_override("font", bold)
 
 
 func _style_flat_hit(btn: Button) -> void:
@@ -107,6 +125,7 @@ func _style_buy_cta() -> void:
 	_buy_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_buy_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style_flat_hit(_buy_btn)
+	_wire_press_squash(_buy_btn, _buy_wrap)
 
 
 func _style_watch_cta() -> void:
@@ -114,6 +133,7 @@ func _style_watch_cta() -> void:
 	_watch_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_watch_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style_flat_hit(_watch_btn)
+	_wire_press_squash(_watch_btn, _watch_wrap)
 
 
 func _style_restore_cta() -> void:
@@ -121,6 +141,35 @@ func _style_restore_cta() -> void:
 	_restore_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_restore_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style_flat_hit(_restore_btn)
+	_wire_press_squash(_restore_btn, _restore_wrap)
+
+
+func _wire_press_squash(btn: Button, wrap: Control) -> void:
+	btn.button_down.connect(func() -> void:
+		wrap.pivot_offset = wrap.size * 0.5
+		var tw := create_tween()
+		tw.tween_property(wrap, "scale", Vector2(0.97, 0.97), 0.06).set_trans(Tween.TRANS_SINE)
+	)
+	btn.button_up.connect(func() -> void:
+		wrap.pivot_offset = wrap.size * 0.5
+		var tw := create_tween()
+		tw.tween_property(wrap, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK)
+	)
+
+
+func _fit_cta_label(label: Label, max_width: float, max_size: int, min_size: int) -> void:
+	if label == null or max_width < 40.0:
+		return
+	var font := label.get_theme_font("font")
+	if font == null:
+		font = ThemeDB.fallback_font
+	var sz := max_size
+	while sz > min_size:
+		var tw := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		if tw <= max_width:
+			break
+		sz -= 1
+	label.add_theme_font_size_override("font_size", sz)
 
 
 func _style_hero() -> void:
@@ -153,9 +202,24 @@ func _apply_responsive_layout() -> void:
 	_title_art.custom_minimum_size = Vector2(0, (58 if watch_on else 72) if tablet else (42 if watch_on else 52))
 	_perks.custom_minimum_size = Vector2(0, (70 if watch_on else 92) if tablet else (52 if watch_on else 68))
 	_perk_labels.visible = not watch_on
-	_buy_wrap.custom_minimum_size = Vector2(0, (104 if watch_on else 120) if tablet else (86 if watch_on else 100))
-	_watch_wrap.custom_minimum_size = Vector2(0, 92 if tablet else 78)
-	_restore_wrap.custom_minimum_size = Vector2(0, 76 if tablet else 64)
+	_buy_wrap.custom_minimum_size = Vector2(0, (92 if watch_on else 104) if tablet else (78 if watch_on else 90))
+	_watch_wrap.custom_minimum_size = Vector2(0, 82 if tablet else 72)
+	_restore_wrap.custom_minimum_size = Vector2(0, 74 if tablet else 64)
+	var content_w := maxf(160.0, vs.x - margins.x - margins.z)
+	var buy_h := _buy_wrap.custom_minimum_size.y
+	var watch_h := _watch_wrap.custom_minimum_size.y
+	var restore_h := _restore_wrap.custom_minimum_size.y
+	if _buy_label != null:
+		_buy_label.text = tr("Unlock StimPad Plus")
+		_buy_icon.custom_minimum_size = Vector2(38 if tablet else 32, 38 if tablet else 32)
+		_fit_cta_label(_buy_label, minf(content_w, buy_h * 2.95) - 96.0, 23 if tablet else 19, 13)
+	if _watch_label != null:
+		_watch_label.text = tr("Watch Ad")
+		_watch_icon.custom_minimum_size = Vector2(36 if tablet else 30, 36 if tablet else 30)
+		_fit_cta_label(_watch_label, minf(content_w, watch_h * 2.95) - 90.0, 23 if tablet else 19, 13)
+	if _restore_label != null:
+		_restore_label.text = tr("Restore Purchases")
+		_fit_cta_label(_restore_label, minf(content_w, restore_h * 2.95) - 44.0, 20 if tablet else 16, 12)
 	_title.add_theme_font_size_override("font_size", 34 if tablet else 28)
 	_subtitle.add_theme_font_size_override("font_size", 17 if tablet else 14)
 	_status.add_theme_font_size_override("font_size", 15 if tablet else 12)

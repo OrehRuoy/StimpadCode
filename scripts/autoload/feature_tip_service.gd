@@ -20,7 +20,7 @@ const TIPS: Array[Dictionary] = [
 	{
 		"id": "head_floss",
 		"title": "Try Head Flossing",
-		"body": "In Settings, turn on Head Flossing to gently pan sounds left ↔ right in headphones.",
+		"body": "In Settings, turn on Head Flossing to gently pan sounds left to right in headphones.",
 		"pref_on": "head_floss_enabled",
 	},
 	{
@@ -37,7 +37,7 @@ const TIPS: Array[Dictionary] = [
 	},
 	{
 		"id": "tap_ripples",
-		"title": "Tap ripples",
+		"title": "Tap Ripples",
 		"body": "Want a soft visual burst when you tap? Turn on Tap Ripples in Settings.",
 		"pref_on": "tap_ripples_enabled",
 	},

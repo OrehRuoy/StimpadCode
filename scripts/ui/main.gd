@@ -5,6 +5,7 @@ signal banner_visibility_changed(visible: bool) ## unused; kept for scene group
 @onready var _screens: Control = $Screens
 @onready var _home: Control = $Screens/HomeScreen
 @onready var _player: Control = $Screens/PlayerScreen
+@onready var _mixer: Control = $Screens/MixerScreen
 @onready var _settings: Control = $Screens/SettingsScreen
 @onready var _paywall: Control = $Screens/PaywallScreen
 @onready var _feedback: Control = $Screens/FeedbackScreen
@@ -55,6 +56,7 @@ func _ready() -> void:
 	AudioController.playback_started.connect(_on_now_playing_changed)
 	AudioController.playback_stopped.connect(_on_now_playing_changed)
 	AudioController.playback_finished.connect(_on_now_playing_changed)
+	AudioController.mix_changed.connect(_on_now_playing_changed)
 	AudioController.timer_finished.connect(_on_session_timer_finished)
 	_setup_boot_overlay()
 	_ensure_ripple_layer()
@@ -185,6 +187,42 @@ func show_player(sound: Dictionary) -> void:
 	AnalyticsService.log_screen("player")
 
 
+func show_mixer() -> void:
+	if AudioController.is_previewing():
+		AudioController.end_preview("cancel")
+	_show_screen(_mixer)
+	if _mixer.has_method("open_mixer"):
+		_mixer.call("open_mixer")
+	AnalyticsService.log_screen("mixer")
+
+
+func open_mixer_from_sound(sound: Dictionary) -> void:
+	if sound.is_empty():
+		show_mixer()
+		return
+	if not SoundCatalog.is_sound_unlocked(sound):
+		show_paywall(sound)
+		return
+	var sid := str(sound.get("id", ""))
+	if AudioController.is_playing() and AudioController.get_current_sound_id() == sid:
+		AudioController.promote_current_to_mix()
+		_show_screen(_mixer)
+		_mixer.call("open_mixer")
+	else:
+		_show_screen(_mixer)
+		_mixer.call("open_mixer", [{"sound_id": sid, "volume": 0.9}], "", "", true)
+	AnalyticsService.log_screen("mixer")
+
+
+func play_mix_and_open(layers: Array, mix_name: String = "", mix_id: String = "") -> void:
+	if layers.is_empty():
+		show_mixer()
+		return
+	_show_screen(_mixer)
+	_mixer.call("open_mixer", layers, mix_name, mix_id, true)
+	AnalyticsService.log_screen("mixer")
+
+
 func show_settings() -> void:
 	if AudioController.is_previewing():
 		AudioController.end_preview("cancel")
@@ -221,7 +259,7 @@ func show_feedback(return_to_settings: bool = true) -> void:
 
 
 func _try_start_preview(sound: Dictionary) -> bool:
-	if Entitlements.has_plus() or SoundCatalog.is_sound_unlocked(sound) or AudioController.is_playing():
+	if Entitlements.has_plus() or SoundCatalog.is_sound_unlocked(sound):
 		return false
 	var sound_id := str(sound.get("id", ""))
 	if not LocalPrefs.can_preview_today(sound_id):
@@ -264,7 +302,7 @@ func _on_preview_finished(sound_id: String, reason: String) -> void:
 func _offer_break_interstitial(leaving: Control) -> void:
 	## Only after a sound has already stopped, or when coming back from Settings.
 	## A playing loop, a preview, and the paywall are not breaks.
-	if leaving == _player:
+	if leaving == _player or leaving == _mixer:
 		AdsService.try_show_interstitial_on_break("session_closed")
 	elif leaving == _settings:
 		AdsService.try_show_interstitial_on_break("menu_returned")
@@ -278,6 +316,11 @@ func _on_session_timer_finished(_sound_id: String) -> void:
 
 func _on_library_unlock_ended(reason: String) -> void:
 	if reason == "plus_purchased":
+		return
+	if AudioController.is_mix_active():
+		var pruned: bool = AudioController.prune_locked_mix_layers()
+		if pruned and (_current_screen == _mixer or _current_screen == _home or _current_screen == _paywall):
+			show_paywall({}, "library_window_ended")
 		return
 	var sound := AudioController.get_current_sound()
 	if AudioController.is_playing() and not sound.is_empty() and not SoundCatalog.is_sound_unlocked(sound):
@@ -306,6 +349,18 @@ func _on_android_back() -> void:
 		return
 	if FeatureTipService.is_showing():
 		FeatureTipService.dismiss()
+		return
+	if _current_screen == _player and _player.has_method("is_dimmed") and bool(_player.call("is_dimmed")):
+		_player.call("exit_dim_mode")
+		return
+	if _current_screen == _mixer:
+		if _mixer.has_method("has_open_modal") and bool(_mixer.call("has_open_modal")):
+			_mixer.call("close_open_modal")
+			return
+		if _mixer.has_method("is_dimmed") and bool(_mixer.call("is_dimmed")):
+			_mixer.call("exit_dim_mode")
+			return
+		show_home(true)
 		return
 	if _current_screen == _player or _current_screen == _paywall or _current_screen == _settings or _current_screen == _feedback:
 		if _current_screen == _player and AudioController.is_previewing():
@@ -463,6 +518,8 @@ func _update_banner_inset() -> void:
 		_banner_fill.visible = floor_h > 1.0
 	var rest_bottom := -(floor_h + NOW_PLAYING_GAP)
 	_apply_now_playing_pose(show_bar, rest_bottom)
+	if _home != null and _home.has_method("set_bottom_padding"):
+		_home.call("set_bottom_padding", NOW_PLAYING_H + NOW_PLAYING_GAP + 16.0 if show_bar else 12.0)
 	if _grid_fade != null:
 		var fade_h := NOW_PLAYING_H + NOW_PLAYING_GAP + 36.0
 		_grid_fade.offset_bottom = -floor_h
@@ -648,7 +705,7 @@ func _hide_now_playing_after_slide() -> void:
 func _now_playing_visible() -> bool:
 	if not AudioController.is_playing():
 		return false
-	return _current_screen != _player
+	return _current_screen != _player and _current_screen != _mixer
 
 
 func _on_now_playing_changed(_sound_id: String = "") -> void:
@@ -660,19 +717,28 @@ func _refresh_now_playing() -> void:
 		return
 	var show := _now_playing_visible()
 	if show:
-		var sound := AudioController.get_current_sound()
-		var name := tr(str(sound.get("name", "Playing")))
-		_now_title.text = name
-		_now_open_btn.tooltip_text = tr("Open %s") % name
-		var art_path := str(sound.get("art", ""))
-		_now_art.texture = UiLook.load_tex(art_path)
 		var left := AudioController.get_stop_seconds_left()
-		if left < 0:
-			_now_hint.text = ""
-			_now_hint.visible = false
-		else:
+		if AudioController.is_mix_active():
+			var mix_title: String = AudioController.get_mix_display_title()
+			_now_title.text = mix_title
+			_now_open_btn.tooltip_text = tr("Open %s") % mix_title
+			_now_art.texture = UiLook.load_tex(AudioController.get_mix_primary_art())
+			var count := AudioController.get_mix_layers().size()
 			_now_hint.visible = true
-			_now_hint.text = _format_remaining(left)
+			_now_hint.text = (tr("%d sounds · %s") % [count, _format_remaining(left)]) if left >= 0 else (tr("%d sounds") % count)
+		else:
+			var sound := AudioController.get_current_sound()
+			var name := tr(str(sound.get("name", "Playing")))
+			_now_title.text = name
+			_now_open_btn.tooltip_text = tr("Open %s") % name
+			var art_path := str(sound.get("art", ""))
+			_now_art.texture = UiLook.load_tex(art_path)
+			if left < 0:
+				_now_hint.text = ""
+				_now_hint.visible = false
+			else:
+				_now_hint.visible = true
+				_now_hint.text = _format_remaining(left)
 	_update_banner_inset()
 
 
@@ -686,6 +752,13 @@ func _process(delta: float) -> void:
 			_now_eq_frame = (_now_eq_frame + 1) % _now_eq_frames.size()
 			_now_eq.texture = _now_eq_frames[_now_eq_frame]
 	var left := AudioController.get_stop_seconds_left()
+	if AudioController.is_mix_active():
+		var count := AudioController.get_mix_layers().size()
+		var mix_text := (tr("%d sounds · %s") % [count, _format_remaining(left)]) if left >= 0 else (tr("%d sounds") % count)
+		if _now_hint.text != mix_text or not _now_hint.visible:
+			_now_hint.visible = true
+			_now_hint.text = mix_text
+		return
 	if left < 0:
 		if _now_hint.visible:
 			_now_hint.visible = false
@@ -703,6 +776,9 @@ func _format_remaining(seconds: int) -> String:
 
 
 func _on_now_playing_open() -> void:
+	if AudioController.is_mix_active():
+		show_mixer()
+		return
 	var sound := AudioController.get_current_sound()
 	if sound.is_empty():
 		return

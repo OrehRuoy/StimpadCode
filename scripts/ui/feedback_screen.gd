@@ -2,20 +2,23 @@ extends Control
 
 @onready var _back_btn: Button = $Margin/VBox/Top/BackBtn
 @onready var _margin: MarginContainer = $Margin
-@onready var _title_art: TextureRect = $Margin/VBox/TitleArt
-@onready var _subtitle: Label = $Margin/VBox/Subtitle
-@onready var _meta_card: PanelContainer = $Margin/VBox/MetaCard
-@onready var _form_card: PanelContainer = $Margin/VBox/FormCard
-@onready var _os_value: Label = $Margin/VBox/MetaCard/MetaMargin/MetaRow/OsBlock/OsValue
-@onready var _version_value: Label = $Margin/VBox/MetaCard/MetaMargin/MetaRow/VersionBlock/VersionValue
-@onready var _feedback_heading: Label = $Margin/VBox/FormCard/FormMargin/FormVBox/FeedbackHeading
-@onready var _email_heading: Label = $Margin/VBox/FormCard/FormMargin/FormVBox/EmailHeading
-@onready var _sounds_heading: Label = $Margin/VBox/FormCard/FormMargin/FormVBox/SoundsHeading
-@onready var _feedback_edit: TextEdit = $Margin/VBox/FormCard/FormMargin/FormVBox/FeedbackEdit
-@onready var _email_edit: LineEdit = $Margin/VBox/FormCard/FormMargin/FormVBox/EmailEdit
-@onready var _sounds_edit: TextEdit = $Margin/VBox/FormCard/FormMargin/FormVBox/SoundsEdit
-@onready var _submit_btn: Button = $Margin/VBox/SubmitBtn
-@onready var _status: Label = $Margin/VBox/StatusLabel
+@onready var _scroll: ScrollContainer = $Margin/VBox/Scroll
+@onready var _title_label: Label = $Margin/VBox/Scroll/Content/TitleWrap/TitleLabel
+@onready var _title_underline: PanelContainer = $Margin/VBox/Scroll/Content/TitleWrap/TitleUnderline
+@onready var _subtitle: Label = $Margin/VBox/Scroll/Content/Subtitle
+@onready var _meta_card: PanelContainer = $Margin/VBox/Scroll/Content/MetaCard
+@onready var _form_card: PanelContainer = $Margin/VBox/Scroll/Content/FormCard
+@onready var _os_value: Label = $Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow/OsBlock/OsValue
+@onready var _version_value: Label = $Margin/VBox/Scroll/Content/MetaCard/MetaMargin/MetaRow/VersionBlock/VersionValue
+@onready var _feedback_heading: Label = $Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox/FeedbackHeading
+@onready var _email_heading: Label = $Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox/EmailHeading
+@onready var _sounds_heading: Label = $Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox/SoundsHeading
+@onready var _feedback_edit: TextEdit = $Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox/FeedbackEdit
+@onready var _email_edit: LineEdit = $Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox/EmailEdit
+@onready var _sounds_edit: TextEdit = $Margin/VBox/Scroll/Content/FormCard/FormMargin/FormVBox/SoundsEdit
+@onready var _submit_btn: Button = $Margin/VBox/Scroll/Content/SubmitBtn
+@onready var _status: Label = $Margin/VBox/Scroll/Content/StatusLabel
+@onready var _kb_spacer: Control = $Margin/VBox/Scroll/Content/KeyboardSpacer
 
 var _return_to_settings: bool = true
 
@@ -25,9 +28,29 @@ func _ready() -> void:
 	_submit_btn.pressed.connect(_on_submit)
 	FeedbackService.submit_finished.connect(_on_submit_finished)
 	resized.connect(_apply_responsive_layout)
+	visibility_changed.connect(_on_visibility_changed)
 	_style()
 	_apply_responsive_layout()
 	_fill_meta()
+	set_process(visible and OS.has_feature("mobile"))
+
+
+func _on_visibility_changed() -> void:
+	set_process(visible and OS.has_feature("mobile"))
+	if not visible and _kb_spacer != null:
+		_kb_spacer.custom_minimum_size = Vector2(0, 12)
+
+
+func _process(_delta: float) -> void:
+	if not visible or _kb_spacer == null:
+		return
+	var kb_px := float(DisplayServer.virtual_keyboard_get_height())
+	var win_h := float(DisplayServer.window_get_size().y)
+	var view_h := get_viewport().get_visible_rect().size.y
+	var kb_view := Responsive.px_to_viewport(maxf(kb_px, 0.0), win_h, view_h)
+	var target := maxf(12.0, kb_view + 16.0)
+	if not is_equal_approx(_kb_spacer.custom_minimum_size.y, target):
+		_kb_spacer.custom_minimum_size = Vector2(0, target)
 
 
 func open(return_to_settings: bool = true) -> void:
@@ -48,10 +71,16 @@ func _style() -> void:
 	UiLook.style_primary_mint(_submit_btn)
 	_submit_btn.add_theme_font_size_override("font_size", 17)
 
-	if _title_art:
-		_title_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_title_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_title_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _scroll:
+		var vbar := _scroll.get_v_scroll_bar()
+		if vbar:
+			vbar.modulate.a = 0.0
+			vbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _title_label:
+		_title_label.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92, 1))
+	if _title_underline:
+		var bar := UiLook.round_flat(Color(0.37, 0.81, 0.69, 0.92), 2.0, 0.0)
+		_title_underline.add_theme_stylebox_override("panel", bar)
 
 	_subtitle.add_theme_color_override("font_color", Color(0.68, 0.76, 0.84, 1))
 
@@ -130,10 +159,10 @@ func _apply_responsive_layout() -> void:
 	_margin.add_theme_constant_override("margin_right", int(maxi(14, int(margins.z))))
 	_margin.add_theme_constant_override("margin_bottom", int(maxi(8, int(margins.w * 0.55))))
 	var tablet := Responsive.is_tablet(vs)
-	if _title_art:
-		_title_art.custom_minimum_size = Vector2(0, 48 if tablet else 40)
-	_feedback_edit.custom_minimum_size = Vector2(0, 100 if tablet else 80)
-	_sounds_edit.custom_minimum_size = Vector2(0, 72 if tablet else 56)
+	if _title_label:
+		_title_label.add_theme_font_size_override("font_size", 36 if tablet else 30)
+	_feedback_edit.custom_minimum_size = Vector2(0, 130 if tablet else 110)
+	_sounds_edit.custom_minimum_size = Vector2(0, 84 if tablet else 72)
 
 
 func _on_submit() -> void:

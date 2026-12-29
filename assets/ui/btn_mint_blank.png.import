@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kwmqxlawdhfe"
-path="res://.godot/imported/btn_watch_ad.png-d4fc6c83c461640bf7e17a05d336bb54.ctex"
+uid="uid://csvccxcwwt4vf"
+path="res://.godot/imported/btn_mint_blank.png-f9ae1bb6f629d1952b2f0319fcb91557.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/btn_watch_ad.png"
-dest_files=["res://.godot/imported/btn_watch_ad.png-d4fc6c83c461640bf7e17a05d336bb54.ctex"]
+source_file="res://assets/ui/btn_mint_blank.png"
+dest_files=["res://.godot/imported/btn_mint_blank.png-f9ae1bb6f629d1952b2f0319fcb91557.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

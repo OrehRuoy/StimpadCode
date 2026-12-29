@@ -1,6 +1,6 @@
 extends Node
 
-## Opt-in daily local notification. iOS only. Never on the first launch.
+## Opt-in daily local notification (iOS + Android). Never on the first launch.
 ## The prompt is a dialog, not a Home card.
 
 signal reminder_state_changed
@@ -8,6 +8,7 @@ signal reminder_state_changed
 const PROMPT_WEEK_SEC := 60 * 60 * 24 * 7
 const SCHEDULE_DAYS := 7
 const BRIDGE_DIR := "user://local_notifications"
+const _ANDROID_BRIDGE := "com.godot.game.DailyReminderBridge"
 const LAUNCH_WAIT_SEC := 0.6
 
 var _prompt: Control
@@ -19,6 +20,8 @@ var _opened_token := 0
 var _delay_timer: SceneTreeTimer
 var _prompt_retries := 0
 var _last_skip := ""
+var _android_bridge_cached: Variant = null
+var _android_bridge_failed := false
 
 const PROMPT_RETRY_MAX := 40
 
@@ -29,13 +32,13 @@ func _ready() -> void:
 	_pending_trigger = LocalPrefs.reminder_pending_trigger
 	call_deferred("_push_user_property")
 	get_tree().create_timer(12.0).timeout.connect(_push_user_property, CONNECT_ONE_SHOT)
-	if Platform.is_ios() and LocalPrefs.reminder_enabled:
+	if (Platform.is_ios() or Platform.is_android()) and LocalPrefs.reminder_enabled:
 		get_tree().create_timer(0.5).timeout.connect(_reschedule_if_allowed, CONNECT_ONE_SHOT)
 
 
 func prepare_launch_source() -> String:
 	_launch_source = "direct"
-	if not Platform.is_ios():
+	if not Platform.is_ios() and not Platform.is_android():
 		return _launch_source
 	var opened := _read_opened()
 	if opened.is_empty():
@@ -76,7 +79,7 @@ func disable_from_settings() -> void:
 	var was_on := LocalPrefs.reminder_enabled
 	LocalPrefs.reminder_enabled = false
 	LocalPrefs.save_prefs()
-	if Platform.is_ios():
+	if Platform.is_ios() or Platform.is_android():
 		await _cancel_native()
 	if was_on:
 		AnalyticsService.log_event("reminder_disabled", {})
@@ -129,7 +132,7 @@ func _on_settings_time(hour: int, minute: int) -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_APPLICATION_RESUMED and what != NOTIFICATION_APPLICATION_FOCUS_IN:
 		return
-	if not Platform.is_ios():
+	if not Platform.is_ios() and not Platform.is_android():
 		return
 	var opened := _read_opened()
 	if opened.is_empty():
@@ -175,12 +178,9 @@ func _on_prompt_delay() -> void:
 
 
 func _can_prompt() -> bool:
-	if Platform.is_android():
-		_debug("skip: android")
-		return false
 	## Editor play does not set the "editor" feature tag. Debug builds cover that.
-	if not Platform.is_ios() and not OS.has_feature("editor") and not OS.is_debug_build():
-		_debug("skip: not ios")
+	if not Platform.is_ios() and not Platform.is_android() and not OS.has_feature("editor") and not OS.is_debug_build():
+		_debug("skip: unsupported platform")
 		return false
 	if LocalPrefs.app_open_count < 2:
 		_debug("skip: first launch opens=%d" % LocalPrefs.app_open_count)
@@ -309,6 +309,27 @@ func _reschedule_if_allowed() -> void:
 
 
 func _ensure_permission() -> String:
+	if Platform.is_android():
+		var bridge: Variant = _android_bridge()
+		if bridge == null:
+			return "unsupported"
+		var status := str(bridge.getPermissionStatus())
+		if JavaClassWrapper.get_exception() != null:
+			return "unsupported"
+		if status == "authorized" or status == "denied":
+			return status
+		bridge.requestPermission()
+		if JavaClassWrapper.get_exception() != null:
+			return "unsupported"
+		var deadline := Time.get_ticks_msec() + 40000
+		while Time.get_ticks_msec() < deadline:
+			var res := str(bridge.takePermissionResult())
+			if JavaClassWrapper.get_exception() != null:
+				return "denied"
+			if not res.is_empty():
+				return res
+			await get_tree().process_frame
+		return "denied"
 	if not Platform.is_ios():
 		if OS.has_feature("editor"):
 			return "authorized"
@@ -350,19 +371,37 @@ func _schedule_week() -> void:
 		added += 1
 	if items.is_empty():
 		return
+	if Platform.is_android():
+		var bridge: Variant = _android_bridge()
+		if bridge != null:
+			bridge.scheduleJson(JSON.stringify(items))
+			JavaClassWrapper.get_exception()
+		return
 	if not Platform.is_ios():
-		print("[Reminder] schedule ", items.size(), " editor/non-iOS")
+		print("[Reminder] schedule ", items.size(), " editor/non-mobile")
 		return
 	await _native_call("schedule", {"items": items}, 4.0)
 
 
 func _cancel_native() -> void:
+	if Platform.is_android():
+		var bridge: Variant = _android_bridge()
+		if bridge != null:
+			bridge.cancelAll()
+			JavaClassWrapper.get_exception()
+		return
 	if not Platform.is_ios():
 		return
 	await _native_call("cancel_all", {}, 3.0)
 
 
 func _native_status() -> String:
+	if Platform.is_android():
+		var bridge: Variant = _android_bridge()
+		if bridge == null:
+			return ""
+		var status := str(bridge.getPermissionStatus())
+		return "" if JavaClassWrapper.get_exception() != null else status
 	var result := await _native_call("status", {}, 4.0)
 	return str(result.get("status", ""))
 
@@ -388,11 +427,41 @@ func _native_call(op: String, extra: Dictionary, timeout_sec: float) -> Dictiona
 
 
 func _read_opened() -> Dictionary:
+	if Platform.is_android():
+		var bridge: Variant = _android_bridge()
+		if bridge == null:
+			return {}
+		var raw := str(bridge.takeOpenedJson())
+		if JavaClassWrapper.get_exception() != null or raw.is_empty():
+			return {}
+		var parsed_android: Variant = JSON.parse_string(raw)
+		if typeof(parsed_android) != TYPE_DICTIONARY:
+			return {}
+		var android_token := int((parsed_android as Dictionary).get("token", 0))
+		if android_token <= 0 or android_token == _opened_token:
+			return {}
+		return parsed_android as Dictionary
 	var parsed := _read_json("opened.json")
 	var token := int(parsed.get("token", 0))
 	if token <= 0 or token == _opened_token:
 		return {}
 	return parsed
+
+
+func _android_bridge() -> Variant:
+	if not Platform.is_android() or _android_bridge_failed:
+		return null
+	if _android_bridge_cached != null:
+		return _android_bridge_cached
+	if not ClassDB.class_exists("JavaClassWrapper"):
+		_android_bridge_failed = true
+		return null
+	var bridge: Variant = JavaClassWrapper.wrap(_ANDROID_BRIDGE)
+	if JavaClassWrapper.get_exception() != null or bridge == null:
+		_android_bridge_failed = true
+		return null
+	_android_bridge_cached = bridge
+	return bridge
 
 
 func _consume_open(opened: Dictionary) -> void:
