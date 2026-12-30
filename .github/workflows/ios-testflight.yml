@@ -159,6 +159,7 @@ jobs:
           echo "$APPLE_CERTIFICATE_BASE64" | base64 --decode > certificate.p12
           KC_PASS=$(uuidgen)
           security create-keychain -p "$KC_PASS" build.keychain
+          security set-keychain-settings build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p "$KC_PASS" build.keychain
           security import certificate.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
@@ -320,9 +321,10 @@ jobs:
             FW_BIN="$APP_DIR/Frameworks/${FW_NAME}.framework/${FW_NAME}"
             if [[ -f "$FW_BIN" ]]; then
               BEFORE_SZ=$(stat -f%z "$FW_BIN")
+              codesign --remove-signature "$FW_BIN" 2>/dev/null || true
               strip -x "$FW_BIN"
               AFTER_SZ=$(stat -f%z "$FW_BIN")
-              EXPORTS=$(nm -gU "$FW_BIN" 2>/dev/null | wc -l | tr -d ' ')
+              EXPORTS=$(nm -gUp "$FW_BIN" 2>/dev/null | wc -l | tr -d ' ')
               echo "Stripped local symbols: ${FW_NAME} ${BEFORE_SZ} -> ${AFTER_SZ} B (exported globals: ${EXPORTS})"
               if [[ "$EXPORTS" -eq 0 ]]; then
                 echo "ERROR: ${FW_NAME} has 0 exported symbols after strip -x"
@@ -342,7 +344,7 @@ jobs:
           done
           APP_BIN="$APP_DIR/StimPad"
           test -f "$APP_BIN"
-          EXPORTED=$(nm -gU "$APP_BIN" 2>/dev/null | grep -c 'FirebaseAuth\|FIRApp\|FirebaseCore' || true)
+          EXPORTED=$(nm -gUp "$APP_BIN" 2>/dev/null | grep -c 'FirebaseAuth\|FIRApp\|FirebaseCore' || true)
           echo "Firebase symbols exported by app binary: $EXPORTED"
           if [[ "$EXPORTED" -eq 0 ]]; then
             echo "ERROR: app exports no Firebase symbols; GodotFirebaseiOS.framework will crash on launch"
