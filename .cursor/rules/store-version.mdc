@@ -12,7 +12,7 @@ Keep these in sync when a store version changes:
 - `project.godot` `config/version` is **1.0.14** (Android marketing name, same as the App Store short version).
 - `export_presets.cfg` iOS `application/short_version` is **1.0.14**
 - `export_presets.cfg` Android `version/name` is **1.0.14** on both presets
-- Android `version/code` is **17** on both presets. Version code 16 was the previous preset. Version code 15 was the preset before that. Version code 14 was the preset before that. Version code 13 was the preset before that. Version code 12 was the preset before that (live Play before that was 10). Add 1 for each later Play upload. The iOS preset build number is **13**; GitHub Actions replaces it with `GITHUB_RUN_NUMBER` on upload.
+- Android `version/code` is **17** on both presets. Version code 16 was the previous preset. Version code 15 was the preset before that. Version code 14 was the preset before that. Version code 13 was the preset before that. Version code 12 was the preset before that (live Play before that was 10). Add 1 for each later Play upload. The iOS preset build number is **14**; GitHub Actions replaces it with `GITHUB_RUN_NUMBER` on upload.
 
 The next App Store upload after 1.0.14 must be **1.0.15** unless the user asks for a larger bump. 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.6, 1.0.7, 1.0.8, 1.0.9, 1.0.10, 1.0.11, 1.0.12, and 1.0.13 are closed for a new train. Uploading a short version that is not higher than the approved release fails with Apple 90186 (train closed) and 90062 (version must be higher than the approved release).
 

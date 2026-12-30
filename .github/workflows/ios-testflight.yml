@@ -295,7 +295,8 @@ jobs:
               *) rm -rf "$dir"; echo "Removed $dir" ;;
             esac
           done
-          # Keep Firebase symbols exported; Release strip causes dyld crash on launch.
+          # Strip LOCAL symbols only (non-global / strip -x) so Firebase and
+          # SwiftGodotRuntime keep all global/exported symbols for runtime lookup.
           xcodebuild "${XCODE_ARGS[@]}" \
             -scheme StimPad \
             -sdk iphoneos \
@@ -305,11 +306,32 @@ jobs:
             -allowProvisioningUpdates \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             DEVELOPMENT_TEAM=9WRNQYQZTB \
-            STRIP_INSTALLED_PRODUCT=NO \
+            STRIP_INSTALLED_PRODUCT=YES \
+            DEPLOYMENT_POSTPROCESSING=YES \
             COPY_PHASE_STRIP=NO \
             STRIP_STYLE=non-global \
             archive
           APP_DIR="build/StimPad.xcarchive/Products/Applications/StimPad.app"
+          test -d "build/StimPad.xcarchive/dSYMs/StimPad.app.dSYM"
+          echo "dSYM preserved: build/StimPad.xcarchive/dSYMs/StimPad.app.dSYM"
+          # Strip LOCAL symbols only on prebuilt embedded frameworks (xcodebuild only
+          # strips binaries it compiles/links). exportArchive re-signs them below.
+          for FW_NAME in SwiftGodotRuntime GodotFirebaseiOS GodotApplePluginsStoreKit; do
+            FW_BIN="$APP_DIR/Frameworks/${FW_NAME}.framework/${FW_NAME}"
+            if [[ -f "$FW_BIN" ]]; then
+              BEFORE_SZ=$(stat -f%z "$FW_BIN")
+              strip -x "$FW_BIN"
+              AFTER_SZ=$(stat -f%z "$FW_BIN")
+              EXPORTS=$(nm -gU "$FW_BIN" 2>/dev/null | wc -l | tr -d ' ')
+              echo "Stripped local symbols: ${FW_NAME} ${BEFORE_SZ} -> ${AFTER_SZ} B (exported globals: ${EXPORTS})"
+              if [[ "$EXPORTS" -eq 0 ]]; then
+                echo "ERROR: ${FW_NAME} has 0 exported symbols after strip -x"
+                exit 1
+              fi
+            else
+              echo "NOTE: ${FW_NAME} not found at $FW_BIN"
+            fi
+          done
           python3 tools/ios/add_store_localizations.py --verify-app "$APP_DIR"
           find "$APP_DIR" \( -path '*.bundle/*' -o -path '*.framework/*' \) -type d -name '*.lproj' | while IFS= read -r dir; do
             base=$(basename "$dir" .lproj)
@@ -333,6 +355,23 @@ jobs:
             -allowProvisioningUpdates
           ls -la build/*.ipa
           test -f build/StimPad.ipa
+          SIZE_TMP=$(mktemp -d)
+          unzip -q build/StimPad.ipa -d "$SIZE_TMP"
+          TMP_APP="$SIZE_TMP/Payload/StimPad.app"
+          codesign --verify --deep --strict "$TMP_APP"
+          echo "codesign --verify --deep --strict OK"
+          echo "=== SIZE_REPORT ==="
+          echo "IPA_BYTES=$(stat -f%z build/StimPad.ipa)"
+          echo "APP_KB=$(du -sk "$TMP_APP" | awk '{print $1}')"
+          for REL in StimPad StimPad.pck Assets.car \
+            Frameworks/SwiftGodotRuntime.framework/SwiftGodotRuntime \
+            Frameworks/GodotFirebaseiOS.framework/GodotFirebaseiOS \
+            Frameworks/GodotApplePluginsStoreKit.framework/GodotApplePluginsStoreKit; do
+            if [[ -f "$TMP_APP/$REL" ]]; then
+              echo "FILE ${REL}=$(stat -f%z "$TMP_APP/$REL")"
+            fi
+          done
+          rm -rf "$SIZE_TMP"
 
       - name: Verify IPA
         run: ./scripts/verify_ios_ipa_plugins.sh build/StimPad.ipa
